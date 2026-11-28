@@ -126,4 +126,18 @@ export class Options {
     values['tlimit'] = String(Math.round(this.timeLimit() * 1000));
     return values;
   }
+
+  /**
+   * The arguments of cvc5 in the browser. The name of the file tells cvc5 the language,
+   * and cvc5 in WebAssembly ignores --tlimit: the worker is stopped instead.
+   */
+  async browserArgs(language: 'smt2' | 'sygus2'): Promise<string[]> {
+    await this.load();
+    const values = this.forRun(language);
+    delete values['tlimit'];
+    if (values['lang'] === 'smt2' || values['lang'] === 'sygus2') {
+      delete values['lang'];
+    }
+    return toArgs(values, this.catalog());
+  }
 }

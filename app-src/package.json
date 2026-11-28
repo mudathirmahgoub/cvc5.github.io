@@ -8,6 +8,7 @@
     "start": "ng serve",
     "build": "ng build",
     "wasm": "scripts/fetch-wasm.sh",
+    "checkers": "scripts/build-checkers.sh",
     "test": "ng test",
     "e2e": "playwright test",
     "postinstall": "node scripts/latest-dompurify.mjs"

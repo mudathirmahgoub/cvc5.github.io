@@ -44,6 +44,11 @@ const NOISE = [
   /^program exited \(with status: \d+\), but keepRuntimeAlive\(\)/,
 ];
 
+/** Whether cvc5 in WebAssembly printed a line that says nothing about the problem. */
+export function isNoise(line: string): boolean {
+  return NOISE.some((noise) => noise.test(line));
+}
+
 const ANSWERS = new Set(['sat', 'unsat', 'unknown', 'infeasible', 'fail']);
 
 /**
@@ -56,7 +61,7 @@ const LOCATION =
 export function interpret(output: string, problem: string): Interpretation {
   const text = output
     .split('\n')
-    .filter((line) => !NOISE.some((noise) => noise.test(line)))
+    .filter((line) => !isNoise(line))
     .join('\n');
   const queries = commands(problem).filter((command) => QUERIES.has(command.name));
   const items: Item[] = [];

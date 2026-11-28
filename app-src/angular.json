@@ -32,6 +32,11 @@
                 "glob": "{cvc5.js,cvc5.wasm,manifest.json}",
                 "input": "wasm",
                 "output": "cvc5"
+              },
+              {
+                "glob": "*.{js,wasm,json}",
+                "input": "wasm/checkers",
+                "output": "cvc5/checkers"
               }
             ],
             "styles": [

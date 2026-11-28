@@ -131,6 +131,62 @@ test('runs cvc5 in the browser', async ({ page }) => {
   await expect(output(page).locator('.meta')).toContainText('Browser');
 });
 
+test('makes proofs in the browser and checks them there, without the web service', async ({
+  page,
+}) => {
+  // The path only: the page's own address may name the service, in ?api=.
+  await page.route(
+    (url) => url.pathname.includes('/cvc5services/'),
+    (route) => route.abort(),
+  );
+  await open(page);
+  await type(
+    page,
+    [
+      '(set-logic QF_UF)',
+      '(declare-sort U 0)',
+      '(declare-fun f (U) U)',
+      '(declare-const a U)',
+      '(declare-const b U)',
+      '(assert (= a b))',
+      '(assert (not (= (f a) (f b))))',
+      '(check-sat)',
+    ].join('\n'),
+  );
+  await page.locator('#tab-proof').click();
+  const done = () =>
+    expect(proof(page).getByRole('button', { name: 'Prove', exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+
+  // On the server first: it is out of reach.
+  await proof(page).getByRole('button', { name: 'Prove', exact: true }).click();
+  await proof(page).getByRole('button', { name: 'Prove in your browser' }).click();
+  await done();
+  await expect(proof(page).locator('.summary')).toContainText('in your browser');
+  for (const checker of ['Ethos', 'Logos']) {
+    await expect(
+      proof(page).locator('.verdict', { hasText: checker }).locator('.status'),
+    ).toHaveText('Valid');
+  }
+  await expect(proof(page).getByRole('link', { name: 'Download the whole proof' })).toHaveAttribute(
+    'download',
+    'proof.cpc',
+  );
+
+  await proof(page).getByRole('radio', { name: 'Alethe' }).click();
+  await proof(page).getByRole('button', { name: 'Prove', exact: true }).click();
+  await done();
+  await expect(
+    proof(page).locator('.verdict', { hasText: 'Carcara' }).locator('.status'),
+  ).toHaveText('Valid');
+
+  await type(page, '(set-logic QF_UF)\n(declare-const p Bool)\n(assert p)\n(check-sat)');
+  await proof(page).getByRole('button', { name: 'Prove', exact: true }).click();
+  await done();
+  await expect(proof(page).locator('.verdict').first()).toContainText('satisfiable');
+});
+
 test('stops cvc5, on the server and in the browser', async ({ page }) => {
   await open(page);
   // 33 as a sum of three cubes: cvc5 does not answer soon.

@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { ApiError, Cvc5Api } from './api';
-import { Options, toArgs } from './options';
+import { Options } from './options';
 import { Interpretation, interpret } from './output';
 import { readStored, writeStored } from './storage';
 import { BrowserCvc5 } from './wasm';
@@ -132,20 +132,13 @@ export class Solver {
     update: (change: Partial<Run>) => void,
     finish: (change: Partial<Run>) => void,
   ): Promise<void> {
-    const values = this.options.forRun(language);
-    // The file name tells cvc5 the language; it ignores --tlimit in WebAssembly.
-    const lang = values['lang'];
-    delete values['tlimit'];
-    if (lang === 'smt2' || lang === 'sygus2') {
-      delete values['lang'];
-    }
-    await this.options.load();
+    const args = await this.options.browserArgs(language);
     let output = '';
     let flush: ReturnType<typeof setTimeout> | null = null;
     const run = this.browser.run({
       code: problem,
       file: language === 'sygus2' ? 'input.sy' : 'input.smt2',
-      args: toArgs(values, this.options.catalog()),
+      args,
       timeLimitMs: this.options.timeLimit() * 1000,
       // Lines come one by one; the page is updated at most every 50 ms.
       onLine: (line) => {

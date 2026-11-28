@@ -35,26 +35,29 @@ import { BrowserCvc5 } from '../core/wasm';
       </p>
 
       <h3>Versions</h3>
-      <table>
+      <table class="versions">
         <tr>
-          <th>cvc5 on the server</th>
-          <td>{{ versions()?.cvc5 ?? (failed() ? 'not reachable' : '…') }}</td>
+          <td></td>
+          <th scope="col">On the server</th>
+          <th scope="col">In your browser</th>
         </tr>
         <tr>
-          <th>cvc5 in your browser</th>
-          <td>{{ browser.version() ?? 'downloaded when used' }}</td>
+          <th scope="row">cvc5</th>
+          <td>{{ versions()?.cvc5 ?? (failed() ? 'not reachable' : '…') }}</td>
+          <td>{{ browser.version() ?? local()?.cvc5 ?? '…' }}</td>
         </tr>
         @for (checker of checkers; track checker.name) {
           <tr>
-            <th>
+            <th scope="row">
               <a [href]="checker.url" target="_blank" rel="noopener">{{ checker.label }}</a>
             </th>
             <td class="mono">{{ short(versions()?.[checker.name]) }}</td>
+            <td class="mono">{{ inBrowser(checker.name) }}</td>
           </tr>
         }
         <tr>
-          <th>Examples</th>
-          <td class="mono">{{ short(versions()?.examples) }}</td>
+          <th scope="row">Examples</th>
+          <td class="mono" colspan="2">{{ short(versions()?.examples) }}</td>
         </tr>
       </table>
 
@@ -159,6 +162,14 @@ import { BrowserCvc5 } from '../core/wasm';
     td {
       padding: 3px 0;
     }
+    .versions th {
+      width: auto;
+      padding-right: 12px;
+    }
+    .versions th[scope='col'] {
+      color: var(--text-faint);
+      font-size: 12px;
+    }
     a {
       color: var(--accent);
     }
@@ -175,6 +186,8 @@ export class AboutDialog {
   protected readonly browser = inject(BrowserCvc5);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   protected readonly versions = signal<Versions | null>(null);
+  /** Of cvc5 and the checkers in WebAssembly: cvc5/checkers/versions.json. */
+  protected readonly local = signal<Versions | null>(null);
   protected readonly failed = signal(false);
   protected readonly mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
   protected readonly checkers: {
@@ -189,6 +202,12 @@ export class AboutDialog {
 
   open(): void {
     this.dialog().nativeElement.showModal();
+    if (!this.local()) {
+      fetch('cvc5/checkers/versions.json')
+        .then((response) => (response.ok ? response.json() : null))
+        .then((versions: Versions | null) => this.local.set(versions ?? {}))
+        .catch(() => this.local.set({}));
+    }
     if (!this.versions()) {
       this.api.version().then(
         (versions) => this.versions.set(versions),
@@ -205,6 +224,12 @@ export class AboutDialog {
     if (event.target === this.dialog().nativeElement) {
       this.close();
     }
+  }
+
+  /** The version of a checker in WebAssembly. */
+  protected inBrowser(name: 'ethos' | 'logos' | 'carcara'): string {
+    const local = this.local();
+    return !local ? '…' : local[name] ? this.short(local[name]) : '—';
   }
 
   /** A commit as its first 7 characters. */

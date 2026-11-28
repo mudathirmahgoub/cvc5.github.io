@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { CheckStatus } from '../core/api';
-import { FORMATS, Prover } from '../core/prover';
+import { CheckStatus, ProofResults } from '../core/api';
+import { BrowserCheckers } from '../core/browser-checkers';
+import { FORMATS, ProofJob, Prover } from '../core/prover';
+import { Solver } from '../core/solver';
 import { ThemeService } from '../core/theme';
+import { BrowserCvc5 } from '../core/wasm';
 import { Workspace } from '../core/workspace';
 import { CodeEditor } from '../editor/code-editor';
 import { DOT, SMTLIB } from '../editor/smtlib-language';
@@ -107,7 +110,14 @@ const CHECKER_LINKS: Record<string, string> = {
           {{ prover.busy() ? 'Stop' : 'Prove' }}
         </button>
       </div>
-      <p class="help">{{ formatInfo().description }}</p>
+      <p class="help">
+        {{ formatInfo().description }}
+        {{
+          solver.engine() === 'browser'
+            ? 'Made and checked in your browser.'
+            : 'Made and checked on the web service.'
+        }}
+      </p>
       @if (prover.available().length > 0) {
         <div class="checkers" role="group" aria-label="Checkers">
           @for (checker of prover.available(); track checker.name) {
@@ -123,7 +133,12 @@ const CHECKER_LINKS: Record<string, string> = {
           }
         </div>
       } @else if (prover.checkersFailed()) {
-        <p class="help warn">The checkers are on the web service, which could not be reached.</p>
+        <p class="help warn">
+          The web service could not be reached.
+          <button type="button" class="link" (click)="solver.engine.set('browser')">
+            Check proofs in your browser
+          </button>
+        </p>
       }
     </div>
 
@@ -131,6 +146,11 @@ const CHECKER_LINKS: Record<string, string> = {
       @if (job.status === 'failed') {
         <div class="notice notice-error">
           <i class="codicon codicon-error" aria-hidden="true"></i><span>{{ job.message }}</span>
+          @if (job.unreachable) {
+            <button type="button" class="link" (click)="proveInBrowser()">
+              Prove in your browser
+            </button>
+          }
         </div>
       }
       @if (job.results; as results) {
@@ -138,14 +158,7 @@ const CHECKER_LINKS: Record<string, string> = {
           @if (results.result) {
             <span class="pill" [attr.data-answer]="results.result">{{ results.result }}</span>
           }
-          <span class="muted">
-            @if (results.proofChars > 0) {
-              {{ size(results.proofChars) }} proof
-            }
-            @if (results.seconds) {
-              · cvc5 {{ results.seconds.toFixed(2) }} s
-            }
-          </span>
+          <span class="muted">{{ details(job, results) }}</span>
         </div>
 
         @if (results.checks.length > 0) {
@@ -175,7 +188,9 @@ const CHECKER_LINKS: Record<string, string> = {
                   {{
                     check.status === 'skipped' && check.output
                       ? check.output
-                      : verdicts[check.status].help
+                      : check.status === 'running' && checkers.loading().includes(check.checker)
+                        ? 'Downloading ' + title(check.checker) + '.'
+                        : verdicts[check.status].help
                   }}
                 </p>
                 @if (check.output && check.status !== 'skipped' && check.status !== 'valid') {
@@ -230,6 +245,7 @@ const CHECKER_LINKS: Record<string, string> = {
                 <a
                   class="icon-btn"
                   [href]="url"
+                  [attr.download]="'proof.' + results.format"
                   title="Download the whole proof"
                   aria-label="Download the whole proof"
                 >
@@ -476,6 +492,9 @@ const CHECKER_LINKS: Record<string, string> = {
 export class ProofPanel {
   protected readonly prover = inject(Prover);
   protected readonly ws = inject(Workspace);
+  protected readonly solver = inject(Solver);
+  protected readonly cvc5 = inject(BrowserCvc5);
+  protected readonly checkers = inject(BrowserCheckers);
   protected readonly themes = inject(ThemeService);
   protected readonly formats = FORMATS;
   protected readonly verdicts = VERDICTS;
@@ -496,6 +515,29 @@ export class ProofPanel {
 
   constructor() {
     void this.prover.loadCheckers();
+  }
+
+  /** `2 kB proof · cvc5 0.12 s · in your browser` */
+  protected details(job: ProofJob, results: ProofResults): string {
+    const parts: string[] = [];
+    if (results.proofChars > 0) {
+      parts.push(`${this.size(results.proofChars)} proof`);
+    }
+    if (results.seconds) {
+      parts.push(`cvc5 ${results.seconds.toFixed(2)} s`);
+    }
+    if (job.engine === 'browser') {
+      parts.push('in your browser');
+      if (job.status === 'running' && this.cvc5.state() === 'loading') {
+        parts.push(`downloading cvc5, ${(this.cvc5.progress() * 100).toFixed(0)}%`);
+      }
+    }
+    return parts.join(' · ');
+  }
+
+  protected proveInBrowser(): void {
+    this.solver.engine.set('browser');
+    this.ws.prove();
   }
 
   protected title(name: string): string {
