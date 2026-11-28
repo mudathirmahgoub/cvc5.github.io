@@ -1,0 +1,433 @@
+<div
+  class="shell"
+  [attr.data-layout]="layout()"
+  [class.sidebar-open]="sidebarOpen()"
+  [class.panel-max]="panelMaximized()"
+>
+  <header class="topbar">
+    <button
+      type="button"
+      class="icon-btn"
+      aria-controls="examples"
+      [attr.aria-expanded]="sidebarOpen()"
+      [attr.aria-label]="sidebarOpen() ? 'Hide the examples' : 'Show the examples'"
+      title="Examples"
+      (click)="toggleSidebar()"
+    >
+      <i class="codicon codicon-layout-sidebar-left" aria-hidden="true"></i>
+    </button>
+
+    <a class="brand" href="https://cvc5.github.io/" title="The cvc5 website">
+      <img src="logo.svg" width="58" height="24" alt="cvc5" />
+      <span class="online">online</span>
+    </a>
+
+    <span class="spacer"></span>
+
+    <div class="file-actions">
+      <button
+        type="button"
+        class="icon-btn"
+        title="New problem"
+        aria-label="New problem"
+        (click)="ws.newProblem()"
+      >
+        <i class="codicon codicon-new-file" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Open a file"
+        aria-label="Open a file"
+        (click)="file.click()"
+      >
+        <i class="codicon codicon-folder-opened" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Download the problem"
+        aria-label="Download the problem"
+        (click)="ws.download()"
+      >
+        <i class="codicon codicon-desktop-download" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        title="Copy a link to this problem"
+        aria-label="Copy a link to this problem"
+        (click)="ws.share()"
+      >
+        <i class="codicon codicon-link" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="icon-btn"
+        [title]="
+          themes.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'
+        "
+        [attr.aria-label]="
+          themes.theme() === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'
+        "
+        (click)="themes.toggle()"
+      >
+        <i class="codicon codicon-color-mode" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="icon-btn" title="About" aria-label="About" (click)="openAbout()">
+        <i class="codicon codicon-info" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="segmented engine" role="radiogroup" aria-label="Where cvc5 runs">
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="solver.engine() === 'server'"
+        title="Run cvc5 on the cvc5 web service"
+        (click)="solver.engine.set('server')"
+      >
+        <i class="codicon codicon-cloud" aria-hidden="true"></i><span>Server</span>
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="solver.engine() === 'browser'"
+        title="Run cvc5 in your browser (WebAssembly)"
+        (click)="solver.engine.set('browser')"
+      >
+        <i class="codicon codicon-browser" aria-hidden="true"></i><span>Browser</span>
+      </button>
+    </div>
+
+    <button
+      type="button"
+      class="btn prove"
+      [class.btn-danger]="prover.busy()"
+      [title]="
+        prover.busy() ? 'Stop the proof' : 'Make a proof and check it (Ctrl/⌘ + Shift + Enter)'
+      "
+      (click)="ws.prove()"
+    >
+      <i
+        class="codicon"
+        [class.codicon-verified]="!prover.busy()"
+        [class.codicon-debug-stop]="prover.busy()"
+        aria-hidden="true"
+      ></i>
+      <span>{{ prover.busy() ? 'Stop' : 'Prove' }}</span>
+    </button>
+    <button
+      type="button"
+      class="btn run"
+      [class.btn-primary]="!solver.busy()"
+      [class.btn-danger]="solver.busy()"
+      [title]="solver.busy() ? 'Stop cvc5' : 'Run cvc5 on the problem (Ctrl/⌘ + Enter)'"
+      (click)="ws.run()"
+    >
+      <i
+        class="codicon"
+        [class.codicon-play]="!solver.busy()"
+        [class.codicon-debug-stop]="solver.busy()"
+        aria-hidden="true"
+      ></i>
+      <span>{{ solver.busy() ? 'Stop' : 'Run' }}</span>
+    </button>
+
+    <div class="more">
+      <button
+        type="button"
+        class="icon-btn"
+        aria-haspopup="menu"
+        aria-label="More actions"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="toggleMenu($event)"
+      >
+        <i class="codicon codicon-kebab-vertical" aria-hidden="true"></i>
+      </button>
+      @if (menuOpen()) {
+        <div class="menu" role="menu">
+          <button type="button" role="menuitem" (click)="ws.newProblem()">
+            <i class="codicon codicon-new-file" aria-hidden="true"></i> New problem
+          </button>
+          <button type="button" role="menuitem" (click)="file.click()">
+            <i class="codicon codicon-folder-opened" aria-hidden="true"></i> Open a file…
+          </button>
+          <button type="button" role="menuitem" (click)="ws.download()">
+            <i class="codicon codicon-desktop-download" aria-hidden="true"></i> Download
+          </button>
+          <button type="button" role="menuitem" (click)="ws.share()">
+            <i class="codicon codicon-link" aria-hidden="true"></i> Copy link
+          </button>
+          <button type="button" role="menuitem" (click)="themes.toggle()">
+            <i class="codicon codicon-color-mode" aria-hidden="true"></i>
+            {{ themes.theme() === 'dark' ? 'Light theme' : 'Dark theme' }}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            (click)="solver.engine.set(solver.engine() === 'server' ? 'browser' : 'server')"
+          >
+            <i
+              class="codicon"
+              [class.codicon-browser]="solver.engine() === 'server'"
+              [class.codicon-cloud]="solver.engine() === 'browser'"
+              aria-hidden="true"
+            ></i>
+            {{ solver.engine() === 'server' ? 'Run in your browser' : 'Run on the server' }}
+          </button>
+          <button type="button" role="menuitem" (click)="openAbout()">
+            <i class="codicon codicon-info" aria-hidden="true"></i> About
+          </button>
+        </div>
+      }
+    </div>
+
+    <input
+      #file
+      type="file"
+      accept=".smt2,.sy,.smt,.txt,text/plain"
+      hidden
+      (change)="onFileChosen($event)"
+    />
+  </header>
+
+  <div class="body">
+    <aside id="examples" class="sidebar" [attr.inert]="sidebarOpen() ? null : ''">
+      <app-examples-panel (picked)="onExamplePicked()" />
+    </aside>
+    <div class="backdrop" (click)="toggleSidebar()"></div>
+
+    <main #workspace class="workspace">
+      <section class="editor-pane" aria-label="Editor">
+        <div class="editor-tabs" role="tablist" aria-label="Files">
+          <button
+            type="button"
+            role="tab"
+            class="editor-tab"
+            [attr.aria-selected]="ws.variant() === null"
+            (click)="ws.showVariant(null)"
+          >
+            <i class="codicon codicon-file-code" aria-hidden="true"></i>
+            <span class="file-name">{{ ws.name() }}</span>
+          </button>
+          @for (variant of variants(); track variant.key) {
+            <button
+              type="button"
+              role="tab"
+              class="editor-tab api"
+              [attr.aria-selected]="ws.variant()?.key === variant.key"
+              [title]="'The same example, in the ' + variant.label + ' API of cvc5'"
+              (click)="ws.showVariant(variant.key)"
+            >
+              {{ variant.label }}
+            </button>
+          }
+          <span class="spacer"></span>
+          @if (ws.variant(); as variant) {
+            <button
+              type="button"
+              class="icon-btn"
+              title="Copy"
+              aria-label="Copy"
+              (click)="copyVariant()"
+            >
+              <i class="codicon codicon-copy" aria-hidden="true"></i>
+            </button>
+            <a
+              class="icon-btn"
+              [href]="examples.githubUrl(variant.path)"
+              target="_blank"
+              rel="noopener"
+              title="Open on GitHub"
+              aria-label="Open on GitHub"
+            >
+              <i class="codicon codicon-github" aria-hidden="true"></i>
+            </a>
+          }
+        </div>
+
+        <div class="editors">
+          <app-code-editor
+            class="main-editor"
+            [class.hidden]="ws.variant() !== null"
+            [value]="ws.code()"
+            [dark]="themes.theme() === 'dark'"
+            [problems]="problems()"
+            [answers]="answers()"
+            [reveal]="ws.reveal()"
+            (valueChange)="ws.edit($event)"
+            (run)="ws.run()"
+            (prove)="ws.prove()"
+            (cursorChange)="cursor.set($event)"
+          />
+          @if (ws.variant(); as variant) {
+            @if (variant.code !== null) {
+              <app-code-editor
+                [value]="variant.code"
+                [language]="variant.language"
+                [readOnly]="true"
+                [dark]="themes.theme() === 'dark'"
+                [ariaLabel]="variant.label + ' example'"
+              />
+              <p class="variant-note">
+                Read only. This runs with the {{ variant.label }} API of cvc5 on your computer:
+                <a href="https://cvc5.github.io/docs/" target="_blank" rel="noopener"
+                  >installation</a
+                >.
+              </p>
+            } @else if (variant.failed) {
+              <div class="veil" role="alert">
+                The {{ variant.label }} example could not be loaded.
+              </div>
+            } @else {
+              <div class="veil"><span class="spinner"></span> Loading…</div>
+            }
+          }
+          @if (ws.loading()) {
+            <div class="veil"><span class="spinner"></span> Loading…</div>
+          }
+        </div>
+      </section>
+
+      <div
+        class="splitter"
+        role="separator"
+        tabindex="0"
+        aria-label="Resize the results panel"
+        [attr.aria-orientation]="layout() === 'side' ? 'vertical' : 'horizontal'"
+        (pointerdown)="onSplitterDown($event)"
+        (keydown)="onSplitterKey($event)"
+      ></div>
+
+      <section class="panel" aria-label="Results" [style.--panel-size.px]="panelSize()">
+        <div class="tabs">
+          <div class="tablist" role="tablist" (keydown)="onTabKey($event)">
+            @for (tab of tabs; track tab.id) {
+              <button
+                type="button"
+                role="tab"
+                class="tab"
+                [id]="'tab-' + tab.id"
+                [attr.aria-selected]="ws.activeTab() === tab.id"
+                [attr.tabindex]="ws.activeTab() === tab.id ? 0 : -1"
+                aria-controls="tabpanel"
+                (click)="selectTab(tab.id)"
+              >
+                <i class="codicon {{ tab.icon }}" aria-hidden="true"></i>
+                <span>{{ tab.label }}</span>
+                @if (badge(tab.id); as b) {
+                  <span class="badge" [attr.data-kind]="b.kind">{{ b.text }}</span>
+                }
+              </button>
+            }
+          </div>
+          @if (!narrow()) {
+            <button
+              type="button"
+              class="icon-btn"
+              [title]="
+                layout() === 'side'
+                  ? 'Move the panel below the editor'
+                  : 'Move the panel beside the editor'
+              "
+              [attr.aria-label]="
+                layout() === 'side'
+                  ? 'Move the panel below the editor'
+                  : 'Move the panel beside the editor'
+              "
+              (click)="toggleLayout()"
+            >
+              <i
+                class="codicon"
+                [class.codicon-layout-panel]="layout() === 'side'"
+                [class.codicon-layout-sidebar-right]="layout() === 'bottom'"
+                aria-hidden="true"
+              ></i>
+            </button>
+          }
+          <button
+            type="button"
+            class="icon-btn"
+            [attr.aria-pressed]="panelMaximized()"
+            [title]="panelMaximized() ? 'Show the editor' : 'Maximize the panel'"
+            [attr.aria-label]="panelMaximized() ? 'Show the editor' : 'Maximize the panel'"
+            (click)="toggleMaximized()"
+          >
+            <i
+              class="codicon"
+              [class.codicon-screen-full]="!panelMaximized()"
+              [class.codicon-screen-normal]="panelMaximized()"
+              aria-hidden="true"
+            ></i>
+          </button>
+        </div>
+
+        <div
+          id="tabpanel"
+          class="tabpanel"
+          role="tabpanel"
+          [attr.aria-labelledby]="'tab-' + ws.activeTab()"
+        >
+          @switch (ws.activeTab()) {
+            @case ('output') {
+              <app-output-panel />
+            }
+            @case ('proof') {
+              <app-proof-panel />
+            }
+            @case ('options') {
+              <app-options-panel />
+            }
+          }
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="statusbar">
+    <span class="status" role="status" [attr.data-kind]="statusKind()">
+      @if (statusKind() === 'running') {
+        <span class="spinner small"></span>
+      } @else {
+        <i class="dot" aria-hidden="true"></i>
+      }
+      <span>{{ statusText() }}</span>
+    </span>
+    <span class="spacer"></span>
+    <span class="position">Ln {{ cursor().line }}, Col {{ cursor().column }}</span>
+    <span>{{ languageLabel() }}</span>
+    @if (ws.logic(); as logic) {
+      <span class="logic mono" title="The logic of the problem">{{ logic }}</span>
+    }
+    <button
+      type="button"
+      class="engine-status"
+      title="Where cvc5 runs: change it in Options"
+      (click)="selectTab('options')"
+    >
+      <i
+        class="codicon"
+        [class.codicon-cloud]="solver.engine() === 'server'"
+        [class.codicon-browser]="solver.engine() === 'browser'"
+        aria-hidden="true"
+      ></i>
+      {{ solver.engine() === 'server' ? 'Server' : 'Browser' }}
+    </button>
+  </footer>
+
+  <app-about-dialog />
+
+  @if (ws.toast(); as toast) {
+    <div
+      class="toast"
+      [attr.data-kind]="toast.kind"
+      [attr.role]="toast.kind === 'error' ? 'alert' : 'status'"
+    >
+      <span>{{ toast.text }}</span>
+      <button type="button" class="icon-btn" aria-label="Dismiss" (click)="ws.dismissToast()">
+        <i class="codicon codicon-close" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+</div>

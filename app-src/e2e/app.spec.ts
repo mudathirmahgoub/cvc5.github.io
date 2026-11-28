@@ -1,0 +1,196 @@
+import { Page, expect, test } from '@playwright/test';
+
+/** The page, with its query (e.g. `?api=` for a build) and a hash. */
+const at = (hash = '') => {
+  const base = new URL(process.env['BASE_URL'] ?? 'http://localhost:4200/');
+  return base.pathname + base.search + hash;
+};
+
+const editor = (page: Page) => page.locator('app-code-editor.main-editor');
+const output = (page: Page) => page.locator('app-output-panel');
+const proof = (page: Page) => page.locator('app-proof-panel');
+
+async function open(page: Page, hash = ''): Promise<void> {
+  // Each test starts from nothing: no draft, no options, no engine of an earlier test.
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('started')) {
+      localStorage.clear();
+      sessionStorage.setItem('started', '1');
+    }
+  });
+  await page.goto(at(hash));
+  await expect(editor(page).locator('.view-lines')).toBeVisible();
+}
+
+/** Replaces the problem in the editor. */
+async function type(page: Page, code: string): Promise<void> {
+  await editor(page).locator('.view-lines').click();
+  const mac = await page.evaluate(() => /Mac/.test(navigator.userAgent));
+  await page.keyboard.press(mac ? 'Meta+A' : 'Control+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(code);
+}
+
+async function run(page: Page): Promise<void> {
+  await page.locator('button.run').click();
+  await expect(page.locator('.statusbar .status')).not.toHaveAttribute(
+    'data-kind',
+    /running|idle/,
+    {
+      timeout: 60_000,
+    },
+  );
+}
+
+test('runs a problem on the server and shows each answer at its query @phone', async ({ page }) => {
+  await open(page);
+  await run(page);
+  await expect(output(page).locator('.answer .pill')).toHaveText(['sat', 'unsat']);
+  await expect(output(page).locator('.card table th').first()).toHaveText('x');
+  await expect(editor(page).locator('.cvc5-answer-sat')).toHaveText('sat');
+  await expect(editor(page).locator('.cvc5-answer-unsat')).toHaveText('unsat');
+  await expect(page.locator('.statusbar .status')).toHaveText(/sat · unsat/);
+});
+
+test('underlines an error, and goes to it', async ({ page }) => {
+  await open(page);
+  await type(page, '(set-logic QF_LIA)\n(declare-const x Int)\n(assert (> x y))\n(check-sat)\n');
+  await run(page);
+  const error = output(page).locator('.notice-error');
+  await expect(error).toContainText("Symbol 'y' not declared");
+  await error.getByRole('button', { name: 'Line 3, column 14' }).click();
+  await expect(page.locator('.statusbar .position')).toHaveText('Ln 3, Col 14');
+  await expect(editor(page).locator('.squiggly-error')).toHaveCount(1);
+});
+
+test('opens an example and its versions in the APIs of cvc5', async ({ page }) => {
+  await open(page);
+  await page.locator('app-examples-panel').getByRole('button', { name: /^Sets/ }).click();
+  await expect(page.locator('.editor-tab .file-name')).toHaveText('sets.smt2');
+  await expect(editor(page)).toContainText('set-logic QF_UFLIAFS');
+  await page.locator('.editor-tab', { hasText: 'C++' }).click();
+  await expect(page.locator('.editors app-code-editor:not(.main-editor)')).toContainText(
+    '#include <cvc5/cvc5.h>',
+  );
+  await expect(page.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute(
+    'href',
+    /github\.com\/cvc5\/cvc5\/blob\/.*\/examples\/api\/cpp\/sets\.cpp$/,
+  );
+  // Running goes back to the problem.
+  await run(page);
+  await expect(editor(page)).toBeVisible();
+  await expect(output(page).locator('.answer .pill')).toHaveText(['unsat', 'unsat', 'sat']);
+});
+
+test('makes proofs and has every checker check them', async ({ page }) => {
+  await open(page, '#example=smtlib/combination.smt2');
+  await page.locator('#tab-proof').click();
+  const prove = async () => {
+    await proof(page).getByRole('button', { name: 'Prove' }).click();
+    await expect(proof(page).getByRole('button', { name: 'Prove' })).toBeVisible({
+      timeout: 60_000,
+    });
+  };
+
+  await prove();
+  await expect(proof(page).locator('.verdict')).toHaveCount(2);
+  await expect(proof(page).locator('.verdict', { hasText: 'Ethos' }).locator('.status')).toHaveText(
+    'Valid',
+  );
+  await expect(proof(page).locator('.verdict', { hasText: 'Logos' }).locator('.status')).toHaveText(
+    'Valid',
+  );
+  await expect(proof(page).locator('.viewer')).toContainText('(declare-sort U 0)');
+
+  await proof(page).getByRole('radio', { name: 'Alethe' }).click();
+  await prove();
+  await expect(
+    proof(page).locator('.verdict', { hasText: 'Carcara' }).locator('.status'),
+  ).toHaveText('Valid');
+
+  await proof(page).getByRole('radio', { name: 'DOT' }).click();
+  await prove();
+  await expect(proof(page).locator('app-dot-graph svg')).toBeVisible();
+  await expect(page.locator('#tab-proof .badge')).toHaveCount(0);
+});
+
+test('says why a sat problem has no proof', async ({ page }) => {
+  await open(page, '#example=smtlib/helloworld.smt2');
+  await page.locator('button.prove').click();
+  await expect(proof(page).locator('.verdict').first()).toContainText('satisfiable', {
+    timeout: 60_000,
+  });
+});
+
+test('runs cvc5 in the browser', async ({ page }) => {
+  await open(page, '#example=smtlib/sygus-fun.sy');
+  await page.locator('.segmented.engine').getByRole('radio', { name: 'Browser' }).click();
+  await run(page);
+  await expect(output(page).locator('.card h4')).toContainText('Solution');
+  await expect(output(page).locator('.card pre')).toContainText('(define-fun max');
+  await expect(output(page).locator('.meta')).toContainText('Browser');
+});
+
+test('stops cvc5, on the server and in the browser', async ({ page }) => {
+  await open(page);
+  // 33 as a sum of three cubes: cvc5 does not answer soon.
+  await type(
+    page,
+    '(set-logic QF_NIA)\n(declare-const x Int)\n(declare-const y Int)\n(declare-const z Int)\n' +
+      '(assert (= (+ (* x x x) (* y y y) (* z z z)) 33))\n(check-sat)\n',
+  );
+  for (const engine of ['Server', 'Browser']) {
+    await page.locator('.segmented.engine').getByRole('radio', { name: engine }).click();
+    await page.locator('button.run').click();
+    await expect(output(page).locator('.running')).toBeVisible();
+    await page.waitForTimeout(1500);
+    await page.locator('button.run').click();
+    await expect(output(page)).toContainText('Stopped.');
+    await expect(page.locator('.statusbar .status')).toContainText('stopped');
+  }
+});
+
+test('passes the options to cvc5', async ({ page }) => {
+  await open(page);
+  await page.locator('#tab-options').click();
+  await page.getByRole('searchbox', { name: 'Search the options' }).fill('produce-models');
+  // On by default in the app: turned off, (get-model) fails.
+  await page.getByRole('switch', { name: 'produce-models', exact: true }).uncheck({ force: true });
+  await run(page);
+  await expect(output(page).locator('.notice-error')).toContainText('model generation is enabled');
+  await expect(page.locator('#tab-options .badge')).toHaveText('1');
+});
+
+test('copies a link that opens the problem and its options', async ({ page, context }) => {
+  await open(page);
+  await type(page, '(set-logic QF_BV)\n(declare-const b (_ BitVec 4))\n(check-sat)\n');
+  await page.getByRole('button', { name: 'Copy a link to this problem' }).click();
+  await expect(page.locator('.toast')).toContainText('Link copied');
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/#code=[\w-]+$/);
+
+  // The hash holds the problem; the page is the one under test.
+  const other = await context.newPage();
+  await other.goto(at(new URL(link).hash));
+  await expect(other.locator('app-code-editor.main-editor')).toContainText(
+    'declare-const b (_ BitVec 4)',
+  );
+});
+
+test('opens the links of the previous app', async ({ page }) => {
+  // As in https://cvc5.github.io/blog/2024/02/15/sequences-theory.html
+  await open(page, '#examples%2Fsmt-lib%2Fsequences');
+  await expect(page.locator('.editor-tab .file-name')).toHaveText('sequences.smt2');
+  await expect(editor(page)).toContainText('seq.unit');
+});
+
+test('keeps the examples one tap away on a phone @phone-only', async ({ page }) => {
+  await open(page);
+  const examples = page.locator('#examples');
+  await expect(examples).not.toBeInViewport();
+  await page.getByRole('button', { name: 'Show the examples' }).click();
+  await expect(examples).toBeInViewport();
+  await examples.getByRole('button', { name: /^Strings/ }).click();
+  await expect(examples).not.toBeInViewport();
+  await expect(page.locator('.editor-tab .file-name')).toHaveText('strings.smt2');
+});

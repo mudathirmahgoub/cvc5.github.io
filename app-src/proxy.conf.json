@@ -1,0 +1,6 @@
+{
+  "/cvc5services": {
+    "target": "http://localhost:8090",
+    "secure": false
+  }
+}

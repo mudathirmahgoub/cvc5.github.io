@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>cvc5 online</title>
+    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Solve SMT-LIB and SyGuS problems with the cvc5 SMT solver, and check its proofs, in your browser."
+    />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/png" href="favicon.ico" />
+    <script>
+      // Apply the saved theme before the first paint.
+      (function () {
+        var theme = null;
+        try {
+          theme = JSON.parse(localStorage.getItem('cvc5.theme'));
+        } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') {
+          theme =
+            window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <script src="environment.js"></script>
+  </head>
+  <body>
+    <app-root></app-root>
+    <noscript>cvc5 online needs JavaScript to run.</noscript>
+  </body>
+</html>

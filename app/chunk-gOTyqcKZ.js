@@ -1,0 +1,1 @@
+import{t as l}from"./chunk-Dw3lubPZ.js";import"./chunk-mZF6EP45.js";import"./chunk-LqZ3y_1L.js";l({id:`python`,extensions:[`.py`,`.rpy`,`.pyw`,`.cpy`,`.gyp`,`.gypi`],aliases:[`Python`,`py`],firstLine:`^#!/.*\\bpython[0-9.-]*\\b`,loader:()=>import(`./chunk-BEflIW5J.js`)});

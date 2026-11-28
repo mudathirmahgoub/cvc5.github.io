@@ -1,16 +1,13 @@
 /**
- * Environment configuration
+ * Runtime configuration. Edit this file on the server: no rebuild is needed.
+ *
+ * apiUrl is the address of the cvc5 web service (https://github.com/cvc5/webservice):
+ *
+ *   'https://kind.cs.uiowa.edu/cvc5services/'   production (it must allow this page's origin)
+ *   '/cvc5services/'                            same host; `npm start` forwards it to localhost:8090
+ *
+ * A page opened with ?api=http://localhost:8090/cvc5services/ uses that local service instead.
  */
-
-var __env = {}
-
-// production api Url. No need to change this when deploying the development branch
-__env.apiUrl = "https://kind.cs.uiowa.edu/cvc5services/";
-
-// Replace this file with env.dev.js to set development configuration
-
-// remote development api Url
-//__env.apiUrl = "https://kind.cs.uiowa.edu/cvcservices-dev/";
-
-// local development api Url
-// __env.apiUrl = "http://localhost:8080/cvcservices_war/";
+window.cvc5Environment = {
+  apiUrl: location.port === '4200' ? '/cvc5services/' : 'https://kind.cs.uiowa.edu/cvc5services/',
+};

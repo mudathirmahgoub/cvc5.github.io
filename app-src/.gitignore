@@ -1,0 +1,17 @@
+# Node
+/node_modules
+npm-debug.log
+
+# Angular
+/.angular/cache
+/out-tsc
+
+# cvc5 in WebAssembly, downloaded by scripts/fetch-wasm.sh; the build copies it to ../app/cvc5
+/wasm
+
+# Playwright
+/test-results
+/playwright-report
+
+# System files
+.DS_Store

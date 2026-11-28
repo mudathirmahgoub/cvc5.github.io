@@ -1,0 +1,129 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+
+import { Cvc5Api, OptionInfo } from './api';
+import { readStored, writeStored } from './storage';
+
+/** Options set by name: `{ 'produce-models': 'true', simplification: 'none' }`. */
+export type OptionValues = Record<string, string>;
+
+/**
+ * What the app sets unless the user changes it. On the command line cvc5
+ * refuses a second (check-sat) or a (get-model) without them, which problems
+ * written for the online app expect.
+ */
+export const APP_DEFAULTS: OptionValues = { incremental: 'true', 'produce-models': 'true' };
+
+/** Set by the app itself: the language from the problem, the time limit from its own field. */
+export const HIDDEN = new Set(['lang', 'tlimit']);
+
+const VALUES_KEY = 'cvc5.options';
+const TIME_LIMIT_KEY = 'cvc5.timeLimit';
+export const DEFAULT_TIME_LIMIT = 30;
+
+/**
+ * The arguments of cvc5 for options, as the web service makes them:
+ *
+ *   toArgs({ 'produce-models': 'true', incremental: 'false', seed: '5' })
+ *   // ['--produce-models', '--no-incremental', '--seed=5']
+ */
+export function toArgs(values: OptionValues, catalog: Record<string, OptionInfo> | null): string[] {
+  return Object.entries(values).flatMap(([name, value]) => {
+    const type = catalog?.[name]?.type ?? (value === 'true' || value === 'false' ? 'bool' : 'text');
+    if (type === 'bool') {
+      if (value === 'true' || value === '') {
+        return [`--${name}`];
+      }
+      return catalog?.[name]?.alternate === false ? [] : [`--no-${name}`];
+    }
+    return [`--${name}=${value}`];
+  });
+}
+
+/** Whether a value is what cvc5 does anyway: a bool set to false, an int set to its default. */
+export function isDefault(info: OptionInfo, value: string): boolean {
+  return (
+    value === info.defaultValue ||
+    (info.type === 'bool' && value === 'false' && info.defaultValue === 'false')
+  );
+}
+
+/**
+ * The options of cvc5 the user sets, kept in the browser. The list of options
+ * comes from the web service, or from a copy in the app when it is out of reach.
+ */
+@Injectable({ providedIn: 'root' })
+export class Options {
+  private readonly api = inject(Cvc5Api);
+
+  readonly catalog = signal<Record<string, OptionInfo> | null>(null);
+  readonly loading = signal(false);
+  readonly values = signal<OptionValues>(
+    readStored<OptionValues>(VALUES_KEY) ?? { ...APP_DEFAULTS },
+  );
+  /** Seconds; cvc5 on the server is stopped at its own limit too. */
+  readonly timeLimit = signal<number>(readStored<number>(TIME_LIMIT_KEY) ?? DEFAULT_TIME_LIMIT);
+
+  /** Options that differ from what the app sets by default. */
+  readonly changed = computed(() => {
+    const values = this.values();
+    const names = new Set([...Object.keys(values), ...Object.keys(APP_DEFAULTS)]);
+    return [...names].filter((name) => values[name] !== APP_DEFAULTS[name]).length;
+  });
+
+  constructor() {
+    effect(() => writeStored(VALUES_KEY, this.values()));
+    effect(() => writeStored(TIME_LIMIT_KEY, this.timeLimit()));
+  }
+
+  /** Loads the list of options, once. */
+  async load(): Promise<void> {
+    if (this.catalog() || this.loading()) {
+      return;
+    }
+    this.loading.set(true);
+    try {
+      this.catalog.set(await this.api.options());
+    } catch {
+      const response = await fetch('cvc5/options.json').catch(() => null);
+      this.catalog.set(response?.ok ? await response.json() : {});
+    } finally {
+      this.loading.set(false);
+    }
+    // Options this version of cvc5 does not have are dropped.
+    const catalog = this.catalog()!;
+    if (Object.keys(catalog).length > 0) {
+      const values = this.values();
+      const kept = Object.fromEntries(Object.entries(values).filter(([name]) => name in catalog));
+      if (Object.keys(kept).length !== Object.keys(values).length) {
+        this.values.set(kept);
+      }
+    }
+  }
+
+  set(name: string, value: string | null): void {
+    this.values.update((values) => {
+      const next = { ...values };
+      if (value === null) {
+        delete next[name];
+      } else {
+        next[name] = value;
+      }
+      return next;
+    });
+  }
+
+  reset(): void {
+    this.values.set({ ...APP_DEFAULTS });
+    this.timeLimit.set(DEFAULT_TIME_LIMIT);
+  }
+
+  /** The options of a run, for the web service: the language of the problem is added unless set. */
+  forRun(language: 'smt2' | 'sygus2'): OptionValues {
+    const values = { ...this.values() };
+    if (!values['lang'] || values['lang'] === 'auto') {
+      values['lang'] = language;
+    }
+    values['tlimit'] = String(Math.round(this.timeLimit() * 1000));
+    return values;
+  }
+}

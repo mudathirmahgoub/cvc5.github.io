@@ -14,3 +14,10 @@ collections:
 kramdown:
   math_engine: mathjax
 
+# The source of the app; its build is in app/ (see app-src/README.md).
+exclude:
+  - app-src
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor

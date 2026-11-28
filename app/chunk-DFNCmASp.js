@@ -1,0 +1,1 @@
+import{t as l}from"./chunk-Dw3lubPZ.js";import"./chunk-mZF6EP45.js";import"./chunk-LqZ3y_1L.js";l({id:`c`,extensions:[`.c`,`.h`],aliases:[`C`,`c`],loader:()=>import(`./chunk-uAknSWLR.js`)});l({id:`cpp`,extensions:[`.cpp`,`.cc`,`.cxx`,`.hpp`,`.hh`,`.hxx`],aliases:[`C++`,`Cpp`,`cpp`],loader:()=>import(`./chunk-uAknSWLR.js`)});

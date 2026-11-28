@@ -1,0 +1,191 @@
+<section class="section">
+  <h3>Where cvc5 runs</h3>
+  <div class="engines" role="radiogroup" aria-label="Where cvc5 runs">
+    @for (engine of engines; track engine.id) {
+      <label class="engine" [class.selected]="solver.engine() === engine.id">
+        <input
+          type="radio"
+          name="engine"
+          [checked]="solver.engine() === engine.id"
+          (change)="solver.engine.set(engine.id)"
+        />
+        <span>
+          <span class="engine-name">{{ engine.label }}</span>
+          <span class="muted">{{ engine.help }}</span>
+          @if (engine.id === 'browser' && browser.state() === 'ready') {
+            <span class="ready"
+              ><i class="codicon codicon-check" aria-hidden="true"></i> Downloaded</span
+            >
+          }
+        </span>
+      </label>
+    }
+  </div>
+
+  <label class="limit">
+    <span>Time limit</span>
+    <input
+      class="input"
+      type="number"
+      min="1"
+      max="600"
+      [value]="options.timeLimit()"
+      (change)="setTimeLimit($any($event.target))"
+      aria-describedby="limit-help"
+    />
+    <span>seconds</span>
+  </label>
+  <p id="limit-help" class="muted note">The web service may stop cvc5 sooner, at its own limit.</p>
+</section>
+
+<section class="section">
+  <div class="options-head">
+    <h3>Options of cvc5</h3>
+    <span class="spacer"></span>
+    @if (options.changed() > 0) {
+      <button type="button" class="btn btn-small" (click)="options.reset()">Reset</button>
+    }
+  </div>
+  <div class="tools">
+    <div class="search">
+      <i class="codicon codicon-search" aria-hidden="true"></i>
+      <input
+        class="input"
+        type="search"
+        placeholder="Search the options"
+        aria-label="Search the options"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+      />
+    </div>
+    <div class="segmented" role="radiogroup" aria-label="Show">
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filter() === 'common'"
+        (click)="filter.set('common')"
+      >
+        Common
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filter() === 'all'"
+        (click)="filter.set('all')"
+      >
+        All
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filter() === 'changed'"
+        (click)="filter.set('changed')"
+      >
+        Set
+      </button>
+    </div>
+  </div>
+
+  @if (options.catalog() === null) {
+    <div class="empty"><span class="spinner"></span></div>
+  }
+
+  @for (group of groups(); track group.module) {
+    <h4>{{ group.module }}</h4>
+    <ul class="rows">
+      @for (row of group.rows; track row.name) {
+        <li class="row" [class.set]="row.value !== undefined">
+          <div class="text">
+            <label class="name mono" [for]="'option-' + row.name">{{ row.name }}</label>
+            @if (row.value !== undefined && appDefaults[row.name] === row.value) {
+              <span class="tag" title="The app sets this option unless you change it"
+                >default of the app</span
+              >
+            }
+            <p class="description">{{ row.info.description }}</p>
+            @if (row.info.type === 'mode' && modeHelp(row)) {
+              <p class="mode-help">
+                <span class="mono">{{ effective(row) }}</span
+                >: {{ modeHelp(row) }}
+              </p>
+            }
+            @if (row.info.noSupport && row.value !== undefined && row.value !== 'false') {
+              <p class="warning">
+                <i class="codicon codicon-warning" aria-hidden="true"></i> Not supported with
+                {{ row.info.noSupport }}.
+              </p>
+            }
+          </div>
+          <div class="control">
+            @switch (row.info.type) {
+              @case ('bool') {
+                <label class="switch">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    [id]="'option-' + row.name"
+                    [checked]="effective(row) === 'true'"
+                    (change)="setBool(row.name, $any($event.target).checked)"
+                  />
+                  <span class="track" aria-hidden="true"></span>
+                </label>
+              }
+              @case ('mode') {
+                <select
+                  class="select"
+                  [id]="'option-' + row.name"
+                  (change)="options.set(row.name, $any($event.target).value)"
+                >
+                  @for (mode of modes(row); track mode) {
+                    <option [value]="mode" [selected]="effective(row) === mode">{{ mode }}</option>
+                  }
+                </select>
+              }
+              @case ('text') {
+                <input
+                  class="input mono"
+                  type="text"
+                  [id]="'option-' + row.name"
+                  [value]="row.value ?? ''"
+                  [placeholder]="row.info.defaultValue"
+                  (change)="setText(row.name, $any($event.target).value)"
+                />
+              }
+              @default {
+                <input
+                  class="input mono number"
+                  type="number"
+                  [id]="'option-' + row.name"
+                  [attr.min]="row.info.min ?? null"
+                  [attr.max]="row.info.max ?? null"
+                  [attr.step]="row.info.type === 'int' ? 1 : 'any'"
+                  [value]="row.value ?? ''"
+                  [placeholder]="row.info.defaultValue"
+                  (change)="setNumber(row, $any($event.target))"
+                />
+              }
+            }
+            @if (row.value !== undefined) {
+              <button
+                type="button"
+                class="icon-btn clear"
+                [title]="'Back to the default of cvc5: ' + (row.info.defaultValue || 'none')"
+                [attr.aria-label]="'Clear ' + row.name"
+                (click)="options.set(row.name, null)"
+              >
+                <i class="codicon codicon-discard" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+  } @empty {
+    @if (options.catalog() !== null) {
+      <p class="muted none">No option matches.</p>
+    }
+  }
+  @if (hiddenCount() > 0) {
+    <p class="muted none">{{ hiddenCount() }} more: search to find them.</p>
+  }
+</section>
