@@ -1547,16 +1547,6 @@
   "module": "Quantifiers",
   "type": "bool"
  },
- "err": {
-  "category": "expert",
-  "prefix": "--",
-  "alternate": false,
-  "description": "Set the error (or diagnostic) output channel. Writes to stderr for \"stderr\" or \"--\", stdout for \"stdout\" or the given filename otherwise.",
-  "defaultValue": "{}",
-  "allowedValues": null,
-  "module": "Base",
-  "type": "text"
- },
  "error-selection-rule": {
   "category": "expert",
   "prefix": "--",
@@ -6031,34 +6021,6 @@
    {
     "name": "unsat",
     "help": "Generate interesting UNSAT queries, for e.g. proof testing."
-   }
-  ]
- },
- "sygus-query-gen-dump-files": {
-  "category": "expert",
-  "prefix": "--",
-  "alternate": false,
-  "description": "mode for dumping external files corresponding to interesting satisfiability queries with sygus-query-gen",
-  "defaultValue": "none",
-  "allowedValues": [
-   "none",
-   "all",
-   "unsolved"
-  ],
-  "module": "Quantifiers",
-  "type": "mode",
-  "modes": [
-   {
-    "name": "none",
-    "help": "Do not dump query files when using --sygus-query-gen."
-   },
-   {
-    "name": "all",
-    "help": "Dump all query files."
-   },
-   {
-    "name": "unsolved",
-    "help": "Dump query files that the subsolver did not solve."
    }
   ]
  },
