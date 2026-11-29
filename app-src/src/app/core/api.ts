@@ -8,8 +8,6 @@ export interface Versions {
   ethos?: string;
   logos?: string;
   carcara?: string;
-  /** Commit of cvc5 the examples come from. */
-  examples?: string;
   service?: string;
 }
 
@@ -37,13 +35,6 @@ export interface CheckerInfo {
   name: string;
   format: ProofFormat;
   description: string;
-}
-
-/** An example of cvc5: `{ name: 'sets', language: 'smtlib', path: 'smtlib/sets.smt2' }`. */
-export interface Example {
-  name: string;
-  language: 'smtlib' | 'sygus';
-  path: string;
 }
 
 export interface RawResults {
@@ -107,15 +98,6 @@ export class Cvc5Api {
 
   checkers(): Promise<CheckerInfo[]> {
     return this.get('checkers');
-  }
-
-  async examples(): Promise<Example[]> {
-    return (await this.get<{ examples: Example[] }>('examples/index')).examples;
-  }
-
-  async exampleFile(path: string): Promise<string> {
-    return (await this.get<{ code: string }>('examples/file?path=' + encodeURIComponent(path)))
-      .code;
   }
 
   async run(code: string, args: Record<string, string>): Promise<string> {

@@ -16,7 +16,7 @@ problem, run cvc5 on it, and check its proofs.
 - **Prove** (`Ctrl/⌘ + Shift + Enter`): a proof in CPC, Alethe or DOT, checked by Ethos, Logos and
   Carcara, on the web service or in your browser (the checkers in WebAssembly too).
 - **Examples**: the SMT-LIB and SyGuS problems of
-  [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib).
+  [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib), read from GitHub.
 - **Links**: `#code=…` holds the problem itself, so it never expires. `#example=smtlib/sets.smt2`
   opens an example. Links of the previous app (`#examples/smt-lib/sets`, `#temp_…`) still work.
 
@@ -77,7 +77,7 @@ carcara check ... /proof.alethe /problem.smt2   # holey -> Valid, with holes
 ```
 
 To check that they agree with the native checkers, on the proofs of cvc5's examples
-(`TOOLS` is the `tools` folder of the cvc5 web service):
+(`TOOLS` is the `tools` folder of the cvc5 web service, for the native checkers):
 
 ```sh
 TOOLS=~/cvc5-webservice/tools scripts/compare-checkers.sh

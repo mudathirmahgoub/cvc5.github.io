@@ -14,14 +14,22 @@
 #   33 SAME, 0 DIFF
 #
 # TOOLS is a folder of the cvc5 web service (scripts/install-tools.sh there): bin/{cvc5,ethos,
-# logos,carcara}, cpc/, carcara/rewrites.eo and examples/smtlib/. Needs node.
+# logos,carcara}, cpc/ and carcara/rewrites.eo. The examples are those the app shows, from
+# examples/api/smtlib of cvc5 (branch main), downloaded into .cache/examples. Needs node.
 
 set -uo pipefail
 
 APP=$(cd "$(dirname "$0")/.." && pwd)
 TOOLS=${TOOLS:-$HOME/cvc5-webservice/tools}
 WORK="$APP/.cache/compare"
+EXAMPLES="$APP/.cache/examples"
 [ -x "$TOOLS/bin/cvc5" ] || { echo "error: no cvc5 in $TOOLS/bin; set TOOLS" >&2; exit 1; }
+if [ ! -d "$EXAMPLES" ]; then
+  mkdir -p "$EXAMPLES"
+  curl --fail --location --silent --show-error https://github.com/cvc5/cvc5/archive/refs/heads/main.tar.gz \
+    | tar -xz -C "$EXAMPLES" --strip-components 4 cvc5-main/examples/api/smtlib \
+    || { rm -rf "$EXAMPLES"; echo "error: the examples of cvc5 could not be downloaded" >&2; exit 1; }
+fi
 
 # A time limit, in seconds; macOS has no timeout(1).
 limit() { local seconds=$1; shift; perl -e 'alarm shift; exec @ARGV' "$seconds" "$@"; }
@@ -36,7 +44,7 @@ compare() {
   echo "$label: native=[$native] wasm=[$wasm] $result"
 }
 
-for problem in "$TOOLS"/examples/smtlib/*.smt2; do
+for problem in "$EXAMPLES"/*.smt2; do
   name=$(basename "$problem" .smt2) dir="$WORK/$name"
   mkdir -p "$dir"
   # The checkers do not know define-const (as on the web service).

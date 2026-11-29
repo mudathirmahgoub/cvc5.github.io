@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { Cvc5Api, Example } from './api';
-import { Examples } from './examples';
+import { Cvc5Api } from './api';
+import { Example, Examples } from './examples';
 import { Options } from './options';
 import { Prover } from './prover';
 import { decode, encode, route } from './share';
@@ -212,7 +212,6 @@ export class Workspace {
           break;
         }
         case 'example': {
-          await this.examples.load();
           const example = this.examples.find(target.path);
           if (example) {
             const code = await this.examples.file(example.path);

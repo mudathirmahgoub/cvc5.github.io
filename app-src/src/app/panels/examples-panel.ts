@@ -9,8 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { Example } from '../core/api';
-import { Examples } from '../core/examples';
+import { Example, Examples } from '../core/examples';
 import { Workspace } from '../core/workspace';
 
 /** `bitvectors_and_arrays` reads `Bitvectors and arrays`. */
@@ -75,14 +74,11 @@ export function title(name: string): string {
     <p class="source">
       From
       <a
-        [href]="'https://github.com/cvc5/cvc5/tree/' + examples.commit() + '/examples/api/smtlib'"
+        href="https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib"
         target="_blank"
         rel="noopener"
         >cvc5/examples/api/smtlib</a
       >
-      @if (examples.source() === 'github') {
-        (GitHub)
-      }
     </p>
   `,
   styles: `

@@ -1,6 +1,13 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 
-import { Cvc5Api, Example } from './api';
+import { readStored, writeStored } from './storage';
+
+/** An example of cvc5: `{ name: 'sets', language: 'smtlib', path: 'smtlib/sets.smt2' }`. */
+export interface Example {
+  name: string;
+  language: 'smtlib' | 'sygus';
+  path: string;
+}
 
 /**
  * The SMT-LIB and SyGuS problems in examples/api/smtlib of cvc5, from the paths of its files:
@@ -20,22 +27,23 @@ export function buildIndex(paths: string[]): Example[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const GITHUB_API = 'https://api.github.com/repos/cvc5/cvc5/contents/examples/api/';
-const GITHUB_RAW = 'https://raw.githubusercontent.com/cvc5/cvc5/';
+const GITHUB_API = 'https://api.github.com/repos/cvc5/cvc5/contents/examples/api/smtlib?ref=main';
+const GITHUB_RAW = 'https://raw.githubusercontent.com/cvc5/cvc5/main/examples/api/';
+/** The list, kept a day: GitHub answers 60 listings an hour to an address. */
+const INDEX_KEY = 'cvc5.examples';
+const INDEX_DAYS = 1;
 
 /**
- * The examples of cvc5, from the web service, or straight from GitHub when
- * the service is out of reach.
+ * The examples of cvc5, read from its repository on GitHub (branch main):
+ *
+ *   await examples.load();
+ *   examples.list();                         // [{ name: 'sets', path: 'smtlib/sets.smt2', ... }]
+ *   await examples.file('smtlib/sets.smt2');  // '(set-logic QF_UFLIAFS) ...'
  */
 @Injectable({ providedIn: 'root' })
 export class Examples {
-  private readonly api = inject(Cvc5Api);
-
   readonly list = signal<Example[] | null>(null);
-  readonly source = signal<'server' | 'github' | null>(null);
   readonly failed = signal(false);
-  /** The commit of cvc5 the examples are from, or `main`. */
-  readonly commit = signal('main');
   private loading: Promise<void> | null = null;
 
   load(): Promise<void> {
@@ -44,59 +52,43 @@ export class Examples {
   }
 
   async file(path: string): Promise<string> {
-    if (this.source() !== 'github') {
-      try {
-        return await this.api.exampleFile(path);
-      } catch (error) {
-        if (this.source() === 'server') {
-          throw error;
-        }
-      }
-    }
-    const response = await fetch(GITHUB_RAW + this.commit() + '/examples/api/' + path);
+    const response = await fetch(GITHUB_RAW + path);
     if (!response.ok) {
       throw new Error(`The example ${path} could not be loaded.`);
     }
     return response.text();
   }
 
+  /** The example at a path, even before the list is loaded; undefined if it is not one. */
   find(path: string): Example | undefined {
-    return this.list()?.find((example) => example.path === path);
+    return buildIndex([path])[0];
   }
 
   private async fetchIndex(): Promise<void> {
     this.failed.set(false);
-    try {
-      const [examples, versions] = await Promise.all([
-        this.api.examples(),
-        this.api.version().catch(() => null),
-      ]);
-      // The service may also list versions in the APIs of cvc5: the app shows the problems only.
-      this.list.set(buildIndex(examples.map((example) => example.path)));
-      this.source.set('server');
-      if (versions?.examples && /^[0-9a-f]{7,40}$/.test(versions.examples)) {
-        this.commit.set(versions.examples);
-      }
+    const stored = readStored<{ time: number; paths: string[] }>(INDEX_KEY);
+    if (stored && Date.now() - stored.time < INDEX_DAYS * 86_400_000) {
+      this.list.set(buildIndex(stored.paths));
       return;
-    } catch {
-      // On to GitHub.
     }
     try {
-      const response = await fetch(GITHUB_API + 'smtlib?ref=main');
+      const response = await fetch(GITHUB_API);
       if (!response.ok) {
         throw new Error(String(response.status));
       }
       const entries = (await response.json()) as { type: string; path: string }[];
-      this.list.set(
-        buildIndex(
-          entries
-            .filter((entry) => entry.type === 'file')
-            .map((entry) => entry.path.replace('examples/api/', '')),
-        ),
-      );
-      this.source.set('github');
+      const paths = entries
+        .filter((entry) => entry.type === 'file')
+        .map((entry) => entry.path.replace('examples/api/', ''));
+      writeStored(INDEX_KEY, { time: Date.now(), paths });
+      this.list.set(buildIndex(paths));
     } catch {
-      this.failed.set(true);
+      // An older list is better than none.
+      if (stored) {
+        this.list.set(buildIndex(stored.paths));
+      } else {
+        this.failed.set(true);
+      }
     }
   }
 }

@@ -55,10 +55,6 @@ import { BrowserCvc5 } from '../core/wasm';
             <td class="mono">{{ inBrowser(checker.name) }}</td>
           </tr>
         }
-        <tr>
-          <th scope="row">Examples</th>
-          <td class="mono" colspan="2">{{ short(versions()?.examples) }}</td>
-        </tr>
       </table>
 
       <h3>Keys</h3>
