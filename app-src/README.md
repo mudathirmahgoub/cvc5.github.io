@@ -11,10 +11,10 @@ problem, run cvc5 on it, and check its proofs.
 (get-model)    ; x = 1, shown as a table
 ```
 
-- **Run** (`Ctrl/⌘ + Enter`): on the [cvc5 web service](https://github.com/cvc5/webservice), or in
-  your browser (cvc5 in WebAssembly, no server).
+- **Run** (`Ctrl/⌘ + Enter`): in your browser (cvc5 in WebAssembly, no server), or on the
+  [cvc5 web service](https://github.com/cvc5/webservice). The browser is the default.
 - **Prove** (`Ctrl/⌘ + Shift + Enter`): a proof in CPC, Alethe or DOT, checked by Ethos, Logos and
-  Carcara, on the web service or in your browser (the checkers in WebAssembly too).
+  Carcara, in your browser (the checkers in WebAssembly too) or on the web service.
 - **Examples**: the SMT-LIB and SyGuS problems of
   [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib), read from GitHub.
 - **Links**: `#code=…` holds the problem itself, so it never expires. `#example=smtlib/sets.smt2`
@@ -37,14 +37,43 @@ npm test         # unit tests
 npm run e2e      # end-to-end tests (needs the local web service)
 ```
 
-## Publish
+## Deploy
+
+On cvc5.github.io:
 
 ```sh
 npm run build    # builds into ../app, which GitHub Pages serves
 ```
 
-Commit `app/` with the source. The address of the web service is in `public/environment.js`
-(`app/environment.js` once built); it can change without a rebuild.
+Commit `app/` with the source.
+
+On another site, e.g. in the folder `cvc5-app` of `you.github.io`:
+
+```sh
+npm run build
+rsync -a --delete ../app/ ~/you.github.io/cvc5-app/   # --delete drops the files of the last build
+cd ~/you.github.io
+git add -A cvc5-app && git commit -m "Update cvc5-app" && git push
+# https://you.github.io/cvc5-app/, a minute later
+```
+
+The page needs no web service: cvc5 and the checkers run in the browser. Its paths are relative, so
+any folder works.
+
+For **Server**, the address of the web service is in `public/environment.js` (`app/environment.js`
+once built); it can change without a rebuild:
+
+```js
+window.cvc5Environment = { apiUrl: 'https://your-host/cvc5services/' };
+```
+
+The web service must allow the origin of the page (`allowedOrigins`). To try a site with the web
+service on your computer:
+
+```sh
+ORIGINS="https://you.github.io" scripts/run-local.sh   # in cvc5/webservice
+# then open https://you.github.io/cvc5-app/?api=http://localhost:8090/cvc5services/
+```
 
 Other versions of cvc5:
 

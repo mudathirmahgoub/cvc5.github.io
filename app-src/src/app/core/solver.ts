@@ -6,7 +6,7 @@ import { Interpretation, interpret } from './output';
 import { readStored, writeStored } from './storage';
 import { BrowserCvc5 } from './wasm';
 
-/** Where cvc5 runs: on the web service, or in this browser (WebAssembly). */
+/** Where cvc5 runs: in this browser (WebAssembly), the default, or on the web service. */
 export type Engine = 'server' | 'browser';
 
 export interface Run {
@@ -38,7 +38,7 @@ export class Solver {
   private readonly browser = inject(BrowserCvc5);
 
   readonly engine = signal<Engine>(
-    readStored<Engine>(ENGINE_KEY) === 'browser' ? 'browser' : 'server',
+    readStored<Engine>(ENGINE_KEY) === 'server' ? 'server' : 'browser',
   );
   readonly run = signal<Run | null>(null);
   readonly busy = computed(() => this.run()?.status === 'running');

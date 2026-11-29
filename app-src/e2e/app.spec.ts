@@ -10,14 +10,22 @@ const editor = (page: Page) => page.locator('app-code-editor.main-editor');
 const output = (page: Page) => page.locator('app-output-panel');
 const proof = (page: Page) => page.locator('app-proof-panel');
 
-async function open(page: Page, hash = ''): Promise<void> {
+/** Opens the app in the browser engine, its default, or on the web service (`server`). */
+async function open(
+  page: Page,
+  hash = '',
+  engine: 'browser' | 'server' = 'browser',
+): Promise<void> {
   // Each test starts from nothing: no draft, no options, no engine of an earlier test.
-  await page.addInitScript(() => {
+  await page.addInitScript((engine) => {
     if (!sessionStorage.getItem('started')) {
       localStorage.clear();
+      if (engine === 'server') {
+        localStorage.setItem('cvc5.engine', JSON.stringify('server'));
+      }
       sessionStorage.setItem('started', '1');
     }
-  });
+  }, engine);
   await page.goto(at(hash));
   await expect(editor(page).locator('.view-lines')).toBeVisible();
 }
@@ -43,7 +51,7 @@ async function run(page: Page): Promise<void> {
 }
 
 test('runs a problem on the server and shows each answer at its query @phone', async ({ page }) => {
-  await open(page);
+  await open(page, '', 'server');
   await run(page);
   await expect(output(page).locator('.answer .pill')).toHaveText(['sat', 'unsat']);
   await expect(output(page).locator('.card table th').first()).toHaveText('x');
@@ -77,8 +85,8 @@ test('opens an example and runs it', async ({ page }) => {
   await expect(output(page).locator('.answer .pill')).toHaveText(['unsat', 'unsat', 'sat']);
 });
 
-test('makes proofs and has every checker check them', async ({ page }) => {
-  await open(page, '#example=smtlib/combination.smt2');
+test('makes proofs on the server and has every checker check them', async ({ page }) => {
+  await open(page, '#example=smtlib/combination.smt2', 'server');
   await page.locator('#tab-proof').click();
   const prove = async () => {
     await proof(page).getByRole('button', { name: 'Prove' }).click();
@@ -117,9 +125,11 @@ test('says why a sat problem has no proof', async ({ page }) => {
   });
 });
 
-test('runs cvc5 in the browser', async ({ page }) => {
+test('runs cvc5 in the browser, by default', async ({ page }) => {
   await open(page, '#example=smtlib/sygus-fun.sy');
-  await page.locator('.segmented.engine').getByRole('radio', { name: 'Browser' }).click();
+  await expect(
+    page.locator('.segmented.engine').getByRole('radio', { name: 'Browser' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await run(page);
   await expect(output(page).locator('.card h4')).toContainText('Solution');
   await expect(output(page).locator('.card pre')).toContainText('(define-fun max');
@@ -134,7 +144,7 @@ test('makes proofs in the browser and checks them there, without the web service
     (url) => url.pathname.includes('/cvc5services/'),
     (route) => route.abort(),
   );
-  await open(page);
+  await open(page, '', 'server');
   await type(
     page,
     [

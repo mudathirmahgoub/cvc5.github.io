@@ -39,12 +39,12 @@ export class OptionsPanel {
     {
       id: 'server',
       label: 'On the server',
-      help: 'cvc5 runs on the cvc5 web service, with its time limit. Proofs are always made there.',
+      help: 'cvc5 and the proof checkers run on the cvc5 web service, with its time limit.',
     },
     {
       id: 'browser',
       label: 'In your browser',
-      help: 'cvc5 runs on your computer, in WebAssembly, with no server. It downloads once (31 MB).',
+      help: 'cvc5 and the proof checkers run on your computer, in WebAssembly, with no server. cvc5 downloads once (31 MB).',
     },
   ];
 
