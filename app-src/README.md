@@ -76,6 +76,18 @@ logos /proof.cpc                           # incorrect -> Rejected
 carcara check ... /proof.alethe /problem.smt2   # holey -> Valid, with holes
 ```
 
+To check that they agree with the native checkers, on the proofs of cvc5's examples
+(`TOOLS` is the `tools` folder of the cvc5 web service):
+
+```sh
+TOOLS=~/cvc5-webservice/tools scripts/compare-checkers.sh
+# combination ethos: native=[correct] wasm=[correct] SAME
+# ...
+# 33 SAME, 0 DIFF
+
+node scripts/run-checker.mjs logos /proof.cpc=proof.cpc -- /proof.cpc   # one checker, in Node
+```
+
 ## Code
 
 | Folder           | What                                                                           |
