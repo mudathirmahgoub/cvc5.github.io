@@ -1,1 +1,0 @@
-import{t as l}from"./chunk-BLwLBVTk.js";import"./chunk-fTsRT14Q.js";import"./chunk-BW99dzYr.js";l({id:`java`,extensions:[`.java`,`.jav`],aliases:[`Java`,`java`],mimetypes:[`text/x-java-source`,`text/x-java`],loader:()=>import(`./chunk-BHYOfLqf.js`)});

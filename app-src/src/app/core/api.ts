@@ -39,12 +39,11 @@ export interface CheckerInfo {
   description: string;
 }
 
-/** An example of cvc5 and its versions in the APIs: `{ cpp: 'cpp/sets.cpp', python: ... }`. */
+/** An example of cvc5: `{ name: 'sets', language: 'smtlib', path: 'smtlib/sets.smt2' }`. */
 export interface Example {
   name: string;
   language: 'smtlib' | 'sygus';
   path: string;
-  variants: Record<string, string>;
 }
 
 export interface RawResults {

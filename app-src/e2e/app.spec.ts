@@ -63,22 +63,17 @@ test('underlines an error, and goes to it', async ({ page }) => {
   await expect(editor(page).locator('.squiggly-error')).toHaveCount(1);
 });
 
-test('opens an example and its versions in the APIs of cvc5', async ({ page }) => {
+test('opens an example and runs it', async ({ page }) => {
   await open(page);
-  await page.locator('app-examples-panel').getByRole('button', { name: /^Sets/ }).click();
+  await page
+    .locator('app-examples-panel')
+    .getByRole('button', { name: 'Sets', exact: true })
+    .click();
   await expect(page.locator('.editor-tab .file-name')).toHaveText('sets.smt2');
   await expect(editor(page)).toContainText('set-logic QF_UFLIAFS');
-  await page.locator('.editor-tab', { hasText: 'C++' }).click();
-  await expect(page.locator('.editors app-code-editor:not(.main-editor)')).toContainText(
-    '#include <cvc5/cvc5.h>',
-  );
-  await expect(page.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute(
-    'href',
-    /github\.com\/cvc5\/cvc5\/blob\/.*\/examples\/api\/cpp\/sets\.cpp$/,
-  );
-  // Running goes back to the problem.
+  // The problem only: no versions in C++, Python, Java or C.
+  await expect(page.locator('.editor-tab')).toHaveCount(1);
   await run(page);
-  await expect(editor(page)).toBeVisible();
   await expect(output(page).locator('.answer .pill')).toHaveText(['unsat', 'unsat', 'sat']);
 });
 

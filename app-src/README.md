@@ -15,8 +15,8 @@ problem, run cvc5 on it, and check its proofs.
   your browser (cvc5 in WebAssembly, no server).
 - **Prove** (`Ctrl/⌘ + Shift + Enter`): a proof in CPC, Alethe or DOT, checked by Ethos, Logos and
   Carcara, on the web service or in your browser (the checkers in WebAssembly too).
-- **Examples**: those of [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api), with their
-  C++, Python, Java and C versions.
+- **Examples**: the SMT-LIB and SyGuS problems of
+  [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib).
 - **Links**: `#code=…` holds the problem itself, so it never expires. `#example=smtlib/sets.smt2`
   opens an example. Links of the previous app (`#examples/smt-lib/sets`, `#temp_…`) still work.
 

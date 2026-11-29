@@ -61,7 +61,6 @@ export function title(name: string): string {
                 (click)="open(example)"
               >
                 <span class="name">{{ title(example.name) }}</span>
-                <span class="apis">{{ apis(example) }}</span>
               </button>
             </li>
           }
@@ -76,10 +75,10 @@ export function title(name: string): string {
     <p class="source">
       From
       <a
-        [href]="'https://github.com/cvc5/cvc5/tree/' + examples.commit() + '/examples/api'"
+        [href]="'https://github.com/cvc5/cvc5/tree/' + examples.commit() + '/examples/api/smtlib'"
         target="_blank"
         rel="noopener"
-        >cvc5/examples/api</a
+        >cvc5/examples/api/smtlib</a
       >
       @if (examples.source() === 'github') {
         (GitHub)
@@ -158,10 +157,6 @@ export function title(name: string): string {
     .name {
       font-weight: 550;
     }
-    .apis {
-      color: var(--text-faint);
-      font-size: 11.5px;
-    }
     .none {
       padding: 0 8px;
       color: var(--text-muted);
@@ -206,15 +201,6 @@ export class ExamplesPanel {
         host.querySelector('.item.current')?.scrollIntoView({ block: 'nearest' });
       }
     });
-  }
-
-  protected apis(example: Example): string {
-    const labels: Record<string, string> = { cpp: 'C++', python: 'Python', java: 'Java', c: 'C' };
-    const names = Object.keys(labels).filter((key) => example.variants[key]);
-    return [
-      example.language === 'sygus' ? 'SyGuS' : 'SMT-LIB',
-      ...names.map((key) => labels[key]),
-    ].join(' · ');
   }
 
   protected open(example: Example): void {

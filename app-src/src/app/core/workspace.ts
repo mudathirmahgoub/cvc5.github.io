@@ -1,7 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { Cvc5Api, Example } from './api';
-import { Examples, VARIANTS } from './examples';
+import { Examples } from './examples';
 import { Options } from './options';
 import { Prover } from './prover';
 import { decode, encode, route } from './share';
@@ -14,16 +14,6 @@ export type PanelTab = 'output' | 'proof' | 'options';
 export interface Toast {
   text: string;
   kind: 'info' | 'error';
-}
-
-/** The API version of an example shown instead of the problem: C++, Python, ... */
-export interface VariantView {
-  key: string;
-  label: string;
-  language: string;
-  path: string;
-  code: string | null;
-  failed: boolean;
 }
 
 const DRAFT_KEY = 'cvc5.draft';
@@ -53,9 +43,8 @@ export class Workspace {
   private readonly draft = readStored<{ code: string; name: string }>(DRAFT_KEY);
   readonly code = signal(this.draft?.code ?? WELCOME);
   readonly name = signal(this.draft?.name ?? 'problem.smt2');
-  /** The example the problem comes from, for its API versions. */
+  /** The example the problem comes from, marked in the list of examples. */
   readonly example = signal<Example | null>(null);
-  readonly variant = signal<VariantView | null>(null);
   readonly activeTab = signal<PanelTab>('output');
   readonly loading = signal(false);
   readonly toast = signal<Toast | null>(null);
@@ -99,8 +88,6 @@ export class Workspace {
       this.solver.stop();
       return;
     }
-    // The answers are shown in the problem.
-    this.variant.set(null);
     this.activeTab.set('output');
     this.lastAction.set('run');
     void this.solver.start(this.code(), this.language());
@@ -111,7 +98,6 @@ export class Workspace {
       this.prover.stop();
       return;
     }
-    this.variant.set(null);
     this.activeTab.set('proof');
     this.lastAction.set('prove');
     void this.prover.prove(this.code(), this.language());
@@ -134,29 +120,6 @@ export class Workspace {
       );
     } finally {
       this.loading.set(false);
-    }
-  }
-
-  /** Shows the API version of the example (`cpp`, `python`, ...), or the problem (null). */
-  async showVariant(key: string | null): Promise<void> {
-    const example = this.example();
-    const info = VARIANTS.find((v) => v.key === key);
-    const path = key && example?.variants[key];
-    if (!info || !path) {
-      this.variant.set(null);
-      return;
-    }
-    const view: VariantView = { ...info, path, code: null, failed: false };
-    this.variant.set(view);
-    try {
-      const code = await this.examples.file(path);
-      if (this.variant()?.path === path) {
-        this.variant.set({ ...view, code });
-      }
-    } catch {
-      if (this.variant()?.path === path) {
-        this.variant.set({ ...view, failed: true });
-      }
     }
   }
 
@@ -205,7 +168,6 @@ export class Workspace {
   }
 
   revealLine(line: number, column = 1): void {
-    this.variant.set(null);
     this.reveal.set({ line, column, seq: ++this.seq });
   }
 
@@ -224,7 +186,6 @@ export class Workspace {
     this.code.set(code);
     this.name.set(name);
     this.example.set(example);
-    this.variant.set(null);
     this.lastAction.set(null);
     untracked(() => {
       this.solver.stop();

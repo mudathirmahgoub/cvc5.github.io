@@ -9,7 +9,6 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { Examples, VARIANTS } from './core/examples';
 import { Options } from './core/options';
 import { readStored, writeStored } from './core/storage';
 import { ThemeService } from './core/theme';
@@ -51,7 +50,6 @@ export class App {
   protected readonly ws = inject(Workspace);
   protected readonly themes = inject(ThemeService);
   protected readonly options = inject(Options);
-  protected readonly examples = inject(Examples);
   protected readonly browser = inject(BrowserCvc5);
   protected readonly solver = this.ws.solver;
   protected readonly prover = this.ws.prover;
@@ -90,12 +88,6 @@ export class App {
     { id: 'proof', label: 'Proof', icon: 'codicon-verified' },
     { id: 'options', label: 'Options', icon: 'codicon-settings' },
   ];
-
-  /** The API versions of the current example, for the tabs above the editor. */
-  protected readonly variants = computed(() => {
-    const example = this.ws.example();
-    return example ? VARIANTS.filter((variant) => example.variants[variant.key]) : [];
-  });
 
   /** Errors of the last run, at their place in the problem, while the problem is the one run. */
   protected readonly problems = computed<EditorProblem[]>(() => {
@@ -247,20 +239,6 @@ export class App {
     this.menuOpen.set(false);
     if (this.narrow()) {
       this.sidebarOpen.set(false);
-    }
-  }
-
-  // --- Editor -----------------------------------------------------------------
-
-  protected async copyVariant(): Promise<void> {
-    const code = this.ws.variant()?.code;
-    if (code) {
-      try {
-        await navigator.clipboard.writeText(code);
-        this.ws.notify('Copied.', 'info');
-      } catch {
-        this.ws.notify('The code could not be copied.', 'error');
-      }
     }
   }
 

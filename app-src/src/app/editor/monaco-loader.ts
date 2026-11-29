@@ -26,10 +26,6 @@ async function load(): Promise<typeof Monaco> {
     import('monaco-editor/editor'),
     import('./smtlib-language'),
     import('monaco-editor/features/register.all'),
-    // The languages of the API examples.
-    import('monaco-editor/languages/definitions/cpp/register'),
-    import('monaco-editor/languages/definitions/java/register'),
-    import('monaco-editor/languages/definitions/python/register'),
     loadStylesheet('monaco.css'),
   ]);
   smtlib.registerLanguages(monaco);

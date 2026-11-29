@@ -146,7 +146,7 @@
   background: var(--editor-bg);
 }
 
-/* The problem, and the same example in the APIs of cvc5. */
+/* The name of the problem, above the editor. */
 .editor-tabs {
   display: flex;
   flex: none;
@@ -200,10 +200,6 @@
   white-space: nowrap;
 }
 
-.editor-tab.api:first-of-type {
-  margin-left: 4px;
-}
-
 .editors {
   position: relative;
   display: flex;
@@ -214,24 +210,6 @@
 
 .editors app-code-editor {
   flex: 1;
-}
-
-.editors .hidden {
-  display: none;
-}
-
-.variant-note {
-  flex: none;
-  margin: 0;
-  padding: 6px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-1);
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.variant-note a {
-  color: var(--accent);
 }
 
 .veil {

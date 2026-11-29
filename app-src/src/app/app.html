@@ -201,56 +201,15 @@
     <main #workspace class="workspace">
       <section class="editor-pane" aria-label="Editor">
         <div class="editor-tabs" role="tablist" aria-label="Files">
-          <button
-            type="button"
-            role="tab"
-            class="editor-tab"
-            [attr.aria-selected]="ws.variant() === null"
-            (click)="ws.showVariant(null)"
-          >
+          <button type="button" role="tab" class="editor-tab" aria-selected="true">
             <i class="codicon codicon-file-code" aria-hidden="true"></i>
             <span class="file-name">{{ ws.name() }}</span>
           </button>
-          @for (variant of variants(); track variant.key) {
-            <button
-              type="button"
-              role="tab"
-              class="editor-tab api"
-              [attr.aria-selected]="ws.variant()?.key === variant.key"
-              [title]="'The same example, in the ' + variant.label + ' API of cvc5'"
-              (click)="ws.showVariant(variant.key)"
-            >
-              {{ variant.label }}
-            </button>
-          }
-          <span class="spacer"></span>
-          @if (ws.variant(); as variant) {
-            <button
-              type="button"
-              class="icon-btn"
-              title="Copy"
-              aria-label="Copy"
-              (click)="copyVariant()"
-            >
-              <i class="codicon codicon-copy" aria-hidden="true"></i>
-            </button>
-            <a
-              class="icon-btn"
-              [href]="examples.githubUrl(variant.path)"
-              target="_blank"
-              rel="noopener"
-              title="Open on GitHub"
-              aria-label="Open on GitHub"
-            >
-              <i class="codicon codicon-github" aria-hidden="true"></i>
-            </a>
-          }
         </div>
 
         <div class="editors">
           <app-code-editor
             class="main-editor"
-            [class.hidden]="ws.variant() !== null"
             [value]="ws.code()"
             [dark]="themes.theme() === 'dark'"
             [problems]="problems()"
@@ -261,29 +220,6 @@
             (prove)="ws.prove()"
             (cursorChange)="cursor.set($event)"
           />
-          @if (ws.variant(); as variant) {
-            @if (variant.code !== null) {
-              <app-code-editor
-                [value]="variant.code"
-                [language]="variant.language"
-                [readOnly]="true"
-                [dark]="themes.theme() === 'dark'"
-                [ariaLabel]="variant.label + ' example'"
-              />
-              <p class="variant-note">
-                Read only. This runs with the {{ variant.label }} API of cvc5 on your computer:
-                <a href="https://cvc5.github.io/docs/" target="_blank" rel="noopener"
-                  >installation</a
-                >.
-              </p>
-            } @else if (variant.failed) {
-              <div class="veil" role="alert">
-                The {{ variant.label }} example could not be loaded.
-              </div>
-            } @else {
-              <div class="veil"><span class="spinner"></span> Loading…</div>
-            }
-          }
           @if (ws.loading()) {
             <div class="veil"><span class="spinner"></span> Loading…</div>
           }
