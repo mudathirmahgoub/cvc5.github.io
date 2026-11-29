@@ -125,7 +125,14 @@ test('says why a sat problem has no proof', async ({ page }) => {
   });
 });
 
-test('runs cvc5 in the browser, by default', async ({ page }) => {
+test('runs cvc5 in the browser, by default, without asking the web service', async ({ page }) => {
+  // The path only: the page's own address may name the service, in ?api=.
+  const service: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/cvc5services/')) {
+      service.push(request.url());
+    }
+  });
   await open(page, '#example=smtlib/sygus-fun.sy');
   await expect(
     page.locator('.segmented.engine').getByRole('radio', { name: 'Browser' }),
@@ -134,6 +141,11 @@ test('runs cvc5 in the browser, by default', async ({ page }) => {
   await expect(output(page).locator('.card h4')).toContainText('Solution');
   await expect(output(page).locator('.card pre')).toContainText('(define-fun max');
   await expect(output(page).locator('.meta')).toContainText('Browser');
+  await page.locator('#tab-proof').click();
+  await expect(proof(page).locator('.checker')).toHaveCount(2);
+  await page.locator('#tab-options').click();
+  await expect(page.getByRole('searchbox', { name: 'Search the options' })).toBeVisible();
+  expect(service).toEqual([]);
 });
 
 test('makes proofs in the browser and checks them there, without the web service', async ({

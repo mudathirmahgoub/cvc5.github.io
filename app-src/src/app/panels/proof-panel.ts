@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import { CheckStatus, ProofResults } from '../core/api';
 import { BrowserCheckers } from '../core/browser-checkers';
@@ -514,7 +522,12 @@ export class ProofPanel {
   });
 
   constructor() {
-    void this.prover.loadCheckers();
+    // The checkers of the web service, when cvc5 runs there; those in the browser are known.
+    effect(() => {
+      if (this.solver.engine() === 'server') {
+        untracked(() => void this.prover.loadCheckers());
+      }
+    });
   }
 
   /** `2 kB proof · cvc5 0.12 s · in your browser` */

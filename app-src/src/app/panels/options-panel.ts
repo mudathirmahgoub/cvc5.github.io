@@ -92,7 +92,7 @@ export class OptionsPanel {
   protected readonly hiddenCount = computed(() => Math.max(this.rows().length - this.limit, 0));
 
   constructor() {
-    void this.options.load();
+    void this.options.load(this.solver.engine());
   }
 
   protected effective(row: Row): string {

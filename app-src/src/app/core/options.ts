@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
 import { Cvc5Api, OptionInfo } from './api';
+import type { Engine } from './solver';
 import { readStored, writeStored } from './storage';
 
 /** Options set by name: `{ 'produce-models': 'true', simplification: 'none' }`. */
@@ -49,7 +50,11 @@ export function isDefault(info: OptionInfo, value: string): boolean {
 
 /**
  * The options of cvc5 the user sets, kept in the browser. The list of options
- * comes from the web service, or from a copy in the app when it is out of reach.
+ * comes from the copy in the app (cvc5/options.json), or from the web service
+ * when cvc5 runs there:
+ *
+ *   await options.load('browser');   // cvc5/options.json, no request to the web service
+ *   await options.load('server');    // GET /arguments; the copy if the service is out of reach
  */
 @Injectable({ providedIn: 'root' })
 export class Options {
@@ -57,6 +62,8 @@ export class Options {
 
   readonly catalog = signal<Record<string, OptionInfo> | null>(null);
   readonly loading = signal(false);
+  /** The web service was asked for its list: once. */
+  private askedServer = false;
   readonly values = signal<OptionValues>(
     readStored<OptionValues>(VALUES_KEY) ?? { ...APP_DEFAULTS },
   );
@@ -75,17 +82,24 @@ export class Options {
     effect(() => writeStored(TIME_LIMIT_KEY, this.timeLimit()));
   }
 
-  /** Loads the list of options, once. */
-  async load(): Promise<void> {
-    if (this.catalog() || this.loading()) {
+  /** Loads the list of options for where cvc5 runs: the copy in the app, or the web service's. */
+  async load(engine: Engine): Promise<void> {
+    const askServer = engine === 'server' && !this.askedServer;
+    if (this.loading() || (this.catalog() && !askServer)) {
       return;
     }
     this.loading.set(true);
     try {
+      if (!askServer) {
+        throw new Error('cvc5 runs in the browser');
+      }
+      this.askedServer = true;
       this.catalog.set(await this.api.options());
     } catch {
-      const response = await fetch('cvc5/options.json').catch(() => null);
-      this.catalog.set(response?.ok ? await response.json() : {});
+      if (!this.catalog()) {
+        const response = await fetch('cvc5/options.json').catch(() => null);
+        this.catalog.set(response?.ok ? await response.json() : {});
+      }
     } finally {
       this.loading.set(false);
     }
@@ -132,7 +146,7 @@ export class Options {
    * and cvc5 in WebAssembly ignores --tlimit: the worker is stopped instead.
    */
   async browserArgs(language: 'smt2' | 'sygus2'): Promise<string[]> {
-    await this.load();
+    await this.load('browser');
     const values = this.forRun(language);
     delete values['tlimit'];
     if (values['lang'] === 'smt2' || values['lang'] === 'sygus2') {

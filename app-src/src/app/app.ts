@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -198,7 +199,11 @@ export class App {
     });
     // Completion of set-option knows the options once they are loaded.
     effect(() => (languageContext.options = this.options.catalog()));
-    void this.options.load();
+    // The web service is asked for its options only when cvc5 runs there.
+    effect(() => {
+      const engine = this.solver.engine();
+      untracked(() => void this.options.load(engine));
+    });
     this.ws.start();
   }
 
