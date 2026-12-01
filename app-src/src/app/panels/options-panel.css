@@ -180,7 +180,7 @@ h4 {
 }
 
 .control .select {
-  max-width: 170px;
+  max-width: 220px;
 }
 
 .control .input {
@@ -194,6 +194,69 @@ h4 {
 .clear {
   width: 26px;
   height: 26px;
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--failed);
+}
+
+.warning[role='alert'] {
+  color: var(--failed);
+}
+
+/* The values of an option that cvc5 takes several times: output, rweight. */
+.picked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picked li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  font-size: 12.5px;
+}
+
+.picked .mono {
+  flex: none;
+  font-weight: 600;
+}
+
+.picked .muted {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.picked .remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+}
+
+.weight {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.weight .input {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.weight .number {
+  flex: 0 0 84px;
 }
 
 /* A switch for flags. */
@@ -257,5 +320,9 @@ h4 {
   .row {
     flex-direction: column;
     gap: 6px;
+  }
+
+  .row .text {
+    align-self: stretch;
   }
 }

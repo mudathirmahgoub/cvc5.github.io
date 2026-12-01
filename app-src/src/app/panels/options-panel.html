@@ -43,7 +43,9 @@
     <h3>Options of cvc5</h3>
     <span class="spacer"></span>
     @if (options.changed() > 0) {
-      <button type="button" class="btn btn-small" (click)="options.reset()">Reset</button>
+      <button type="button" class="btn btn-small" (click)="options.reset(); errors.set({})">
+        Reset
+      </button>
     }
   </div>
   <div class="tools">
@@ -103,10 +105,73 @@
               >
             }
             <p class="description">{{ row.info.description }}</p>
-            @if (row.info.type === 'mode' && modeHelp(row)) {
+            @if (row.info.type === 'mode' && !row.info.multiple && modeHelp(row)) {
               <p class="mode-help">
-                <span class="mono">{{ effective(row) }}</span
-                >: {{ modeHelp(row) }}
+                <span class="mono">{{ effective(row) }}</span>: {{ modeHelp(row) }}
+              </p>
+            }
+            @if (row.info.multiple && items(row.value).length) {
+              <ul class="picked" [attr.aria-label]="'Values of ' + row.name">
+                @for (item of items(row.value); track item) {
+                  <li>
+                    <span class="mono">{{ item }}</span>
+                    @if (help(row, item)) {
+                      <span class="muted">{{ help(row, item) }}</span>
+                    }
+                    <button
+                      type="button"
+                      class="icon-btn remove"
+                      [title]="'Remove ' + item"
+                      [attr.aria-label]="'Remove ' + item"
+                      (click)="remove(row, item)"
+                    >
+                      <i class="codicon codicon-close" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            @if (row.info.names) {
+              <form
+                class="weight"
+                (submit)="$event.preventDefault(); addWeight(row, weighed, weight)"
+              >
+                <input
+                  #weighed
+                  class="input mono"
+                  [id]="'option-' + row.name"
+                  [attr.list]="'values-' + row.name"
+                  placeholder="RewriteStep"
+                  aria-label="What to weigh"
+                  autocomplete="off"
+                  [attr.aria-invalid]="errors()[row.name] ? true : null"
+                />
+                <datalist [id]="'values-' + row.name">
+                  @for (name of row.info.names; track name) {
+                    <option [value]="name"></option>
+                  }
+                </datalist>
+                <input
+                  #weight
+                  class="input mono number"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="1"
+                  aria-label="Weight"
+                />
+                <button type="submit" class="btn btn-small">Add</button>
+              </form>
+            }
+            @if (errors()[row.name]; as error) {
+              <p class="warning" role="alert">
+                <i class="codicon codicon-error" aria-hidden="true"></i> {{ error }}
+              </p>
+            }
+            @if (failsInBrowser(row)) {
+              <p class="warning">
+                <i class="codicon codicon-warning" aria-hidden="true"></i> cvc5 in your browser
+                stops with this option. It works on the server.
               </p>
             }
             @if (row.info.noSupport && row.value !== undefined && row.value !== 'false') {
@@ -131,25 +196,56 @@
                 </label>
               }
               @case ('mode') {
-                <select
-                  class="select"
-                  [id]="'option-' + row.name"
-                  (change)="options.set(row.name, $any($event.target).value)"
-                >
-                  @for (mode of modes(row); track mode) {
-                    <option [value]="mode" [selected]="effective(row) === mode">{{ mode }}</option>
-                  }
-                </select>
+                @if (row.info.multiple) {
+                  <select
+                    class="select"
+                    [id]="'option-' + row.name"
+                    [disabled]="unpicked(row).length === 0"
+                    (change)="addPicked(row, $any($event.target))"
+                  >
+                    <option value="" selected>
+                      {{ items(row.value).length ? 'Add another' : 'Add' }}
+                    </option>
+                    @for (mode of unpicked(row); track mode) {
+                      <option [value]="mode">{{ mode }}</option>
+                    }
+                  </select>
+                } @else {
+                  <select
+                    class="select"
+                    [id]="'option-' + row.name"
+                    (change)="options.set(row.name, $any($event.target).value)"
+                  >
+                    @for (mode of modes(row); track mode) {
+                      <option [value]="mode" [selected]="effective(row) === mode">
+                        {{ mode }}{{ mode === row.info.defaultValue ? ' (default)' : '' }}
+                      </option>
+                    }
+                  </select>
+                }
               }
               @case ('text') {
-                <input
-                  class="input mono"
-                  type="text"
-                  [id]="'option-' + row.name"
-                  [value]="row.value ?? ''"
-                  [placeholder]="row.info.defaultValue"
-                  (change)="setText(row.name, $any($event.target).value)"
-                />
+                @if (!row.info.names) {
+                  <input
+                    class="input mono"
+                    type="text"
+                    [id]="'option-' + row.name"
+                    [value]="row.value ?? ''"
+                    [placeholder]="row.info.suggestions ? 'Pick or type' : row.info.defaultValue"
+                    [attr.list]="row.info.suggestions ? 'values-' + row.name : null"
+                    [attr.aria-invalid]="errors()[row.name] ? true : null"
+                    autocomplete="off"
+                    spellcheck="false"
+                    (change)="setText(row, $any($event.target))"
+                  />
+                  @if (row.info.suggestions) {
+                    <datalist [id]="'values-' + row.name">
+                      @for (value of row.info.suggestions; track value) {
+                        <option [value]="value"></option>
+                      }
+                    </datalist>
+                  }
+                }
               }
               @default {
                 <input
@@ -171,7 +267,7 @@
                 class="icon-btn clear"
                 [title]="'Back to the default of cvc5: ' + (row.info.defaultValue || 'none')"
                 [attr.aria-label]="'Clear ' + row.name"
-                (click)="options.set(row.name, null)"
+                (click)="clear(row.name)"
               >
                 <i class="codicon codicon-discard" aria-hidden="true"></i>
               </button>

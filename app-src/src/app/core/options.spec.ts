@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 
 import { Cvc5Api, OptionInfo } from './api';
-import { Options, toArgs } from './options';
+import { Options, items, refusal, toArgs } from './options';
 
 const catalog: Record<string, OptionInfo> = {
   'produce-models': {
@@ -20,6 +20,23 @@ const catalog: Record<string, OptionInfo> = {
   },
   seed: { category: 'common', type: 'int', description: '', defaultValue: '0' },
   simplification: { category: 'regular', type: 'mode', description: '', defaultValue: 'batch' },
+  output: {
+    category: 'common',
+    type: 'mode',
+    description: '',
+    defaultValue: 'none',
+    multiple: true,
+    allowedValues: ['none', 'inst', 'sygus'],
+  },
+  rweight: {
+    category: 'expert',
+    type: 'text',
+    description: '',
+    defaultValue: '',
+    multiple: true,
+    names: ['RewriteStep', 'ARITH_BLACK_BOX'],
+  },
+  'force-logic': { category: 'common', type: 'text', description: '', defaultValue: '' },
 };
 
 describe('toArgs', () => {
@@ -40,6 +57,37 @@ describe('toArgs', () => {
       '--incremental',
       '--lang=sygus2',
     ]);
+  });
+
+  it('gives each value of an option that cvc5 takes several times', () => {
+    expect(toArgs({ output: 'inst,sygus', rweight: 'RewriteStep=3' }, catalog)).toEqual([
+      '--output=inst',
+      '--output=sygus',
+      '--rweight=RewriteStep=3',
+    ]);
+    expect(items(' inst, ,sygus ')).toEqual(['inst', 'sygus']);
+    expect(items(undefined)).toEqual([]);
+  });
+});
+
+describe('refusal', () => {
+  it('refuses the logics that stop cvc5', () => {
+    expect(refusal('force-logic', catalog['force-logic'], 'QF_LIA')).toBeNull();
+    expect(refusal('force-logic', catalog['force-logic'], 'QF_FOO')).toBe(
+      'cvc5 has no logic QF_FOO.',
+    );
+  });
+
+  it('refuses the weights that cvc5 would ignore', () => {
+    const info = catalog['rweight'];
+    expect(refusal('rweight', info, 'ARITH_BLACK_BOX=0')).toBeNull();
+    expect(refusal('rweight', info, 'NoSuchStep=3')).toBe(
+      'cvc5 has nothing named NoSuchStep to weigh.',
+    );
+    expect(refusal('rweight', info, 'RewriteStep=-1')).toBe(
+      'A weight is a whole number, 0 or more.',
+    );
+    expect(refusal('rweight', info, 'RewriteStep')).toBe('A weight is a whole number, 0 or more.');
   });
 });
 

@@ -234,6 +234,86 @@ test('passes the options to cvc5', async ({ page }) => {
   await expect(page.locator('#tab-options .badge')).toHaveText('1');
 });
 
+/** Opens the options and shows the one named. */
+async function option(page: Page, name: string): Promise<void> {
+  await page.locator('#tab-options').click();
+  await page.getByRole('searchbox', { name: 'Search the options' }).fill(name);
+  await expect(page.locator('app-options-panel .row .name').first()).toHaveText(name);
+}
+
+for (const engine of ['browser', 'server'] as const) {
+  test(`gives cvc5 each value picked for an option it takes several times (${engine})`, async ({
+    page,
+  }) => {
+    await open(page, '', engine);
+    await type(page, '(set-logic QF_LIA)\n(declare-const x Int)\n(assert (> x 0))\n(check-sat)\n');
+    await option(page, 'output');
+    const tags = page.getByLabel('output', { exact: true });
+    await tags.selectOption('pre-asserts');
+    await tags.selectOption('post-asserts');
+    const picked = page.getByRole('list', { name: 'Values of output' }).getByRole('listitem');
+    await expect(picked).toHaveCount(2);
+    // A tag is picked once
+    await expect(tags.locator('option[value="pre-asserts"]')).toHaveCount(0);
+    await run(page);
+    // The assertions as given, then as simplified
+    await expect(output(page)).toContainText('(assert (> x 0))');
+    await expect(output(page)).toContainText('(assert (>= x 1))');
+    await page.locator('#tab-options').click();
+    await page.getByRole('button', { name: 'Remove pre-asserts' }).click();
+    await expect(picked).toHaveText([/^post-asserts/]);
+  });
+}
+
+test('offers the logics of cvc5, and refuses one that would stop it', async ({ page }) => {
+  await open(page);
+  await option(page, 'force-logic');
+  const logic = page.getByLabel('force-logic', { exact: true });
+  await expect(page.locator('#values-force-logic option[value="QF_BV"]')).toHaveCount(1);
+  await logic.fill('QF_FOO');
+  await logic.press('Enter');
+  await expect(page.locator('app-options-panel').getByRole('alert')).toHaveText(
+    'cvc5 has no logic QF_FOO.',
+  );
+  await expect(page.locator('#tab-options .badge')).toHaveCount(0);
+  await logic.fill('QF_LIA');
+  await logic.press('Enter');
+  await expect(page.locator('app-options-panel').getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('#tab-options .badge')).toHaveText('1');
+});
+
+test('weighs only what cvc5 has a name for', async ({ page }) => {
+  await open(page);
+  await option(page, 'rweight');
+  const name = page.getByRole('combobox', { name: 'What to weigh' });
+  const weight = page.getByRole('spinbutton', { name: 'Weight' });
+  const add = page.getByRole('button', { name: 'Add', exact: true });
+  await name.fill('NoSuchStep');
+  await weight.fill('3');
+  await add.click();
+  await expect(page.locator('app-options-panel').getByRole('alert')).toHaveText(
+    'cvc5 has nothing named NoSuchStep to weigh.',
+  );
+  await name.fill('RewriteStep');
+  await add.click();
+  await name.fill('RewriteStep');
+  await weight.fill('5');
+  await add.click();
+  // The second weight of RewriteStep replaces the first
+  await expect(
+    page.getByRole('list', { name: 'Values of rweight' }).getByRole('listitem'),
+  ).toHaveText([/^RewriteStep=5/]);
+});
+
+test('marks the default of cvc5 among the values of an option', async ({ page }) => {
+  await open(page);
+  await option(page, 'simplification');
+  await expect(page.getByLabel('simplification', { exact: true }).locator('option')).toHaveText([
+    'none',
+    'batch (default)',
+  ]);
+});
+
 test('copies a link that opens the problem and its options', async ({ page, context }) => {
   await open(page);
   await type(page, '(set-logic QF_BV)\n(declare-const b (_ BitVec 4))\n(check-sat)\n');

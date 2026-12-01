@@ -27,6 +27,12 @@ export interface OptionInfo {
   module?: string;
   /** Features it does not work with, e.g. "proofs". */
   noSupport?: string;
+  /** cvc5 takes it several times: the value is a list, `'inst,sygus'` for output. */
+  multiple?: boolean;
+  /** For rweight: what a value `NAME=N` may weigh, e.g. `RewriteStep`. */
+  names?: string[];
+  /** For a text: common values, e.g. the logics `ALL` and `QF_BV` for force-logic. */
+  suggestions?: string[];
 }
 
 export type ProofFormat = 'cpc' | 'alethe' | 'dot';

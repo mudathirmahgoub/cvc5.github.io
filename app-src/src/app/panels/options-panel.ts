@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
 import { OptionInfo } from '../core/api';
-import { APP_DEFAULTS, HIDDEN, Options } from '../core/options';
+import { APP_DEFAULTS, BROWSER_FAILS, HIDDEN, Options, items, refusal } from '../core/options';
 import { Engine, Solver } from '../core/solver';
 import { BrowserCvc5 } from '../core/wasm';
 
@@ -32,6 +32,9 @@ export class OptionsPanel {
 
   protected readonly query = signal('');
   protected readonly filter = signal<Filter>('common');
+  /** Why cvc5 would not take what was typed, by option: `{ 'force-logic': 'cvc5 has no logic QF_FOO.' }`. */
+  protected readonly errors = signal<Record<string, string>>({});
+  protected readonly items = items;
   /** Rows shown at most, so that "All" stays fast; searching narrows them. */
   private readonly limit = 150;
 
@@ -122,8 +125,75 @@ export class OptionsPanel {
     }
   }
 
-  protected setText(name: string, text: string): void {
-    this.options.set(name, text.trim() === '' ? null : text.trim());
+  /** Sets a text, unless cvc5 would not take it: then the text stays, marked. */
+  protected setText(row: Row, input: HTMLInputElement): void {
+    const text = input.value.trim();
+    const error = text === '' ? null : refusal(row.name, row.info, text);
+    this.setError(row.name, error);
+    if (!error) {
+      this.options.set(row.name, text === '' ? null : text);
+    }
+  }
+
+  /** For an option cvc5 takes several times: adds the value picked in its list. */
+  protected addPicked(row: Row, select: HTMLSelectElement): void {
+    const value = select.value;
+    select.value = '';
+    if (value) {
+      this.options.set(row.name, [...items(row.value), value].join(','));
+    }
+  }
+
+  protected remove(row: Row, item: string): void {
+    const rest = items(row.value).filter((other) => other !== item);
+    this.options.set(row.name, rest.length ? rest.join(',') : null);
+  }
+
+  /** For rweight: adds NAME=N, or changes the weight of NAME. */
+  protected addWeight(row: Row, weighed: HTMLInputElement, weight: HTMLInputElement): void {
+    const name = weighed.value.trim();
+    const value = `${name}=${weight.value.trim() || '1'}`;
+    const error = refusal(row.name, row.info, value);
+    this.setError(row.name, error);
+    if (error) {
+      return;
+    }
+    const others = items(row.value).filter((item) => item.split('=')[0] !== name);
+    this.options.set(row.name, [...others, value].join(','));
+    weighed.value = '';
+    weight.value = '';
+    weighed.focus();
+  }
+
+  /** The values of a list that are not picked yet; never the default, `none` for output. */
+  protected unpicked(row: Row): string[] {
+    const picked = new Set(items(row.value));
+    return this.modes(row).filter((mode) => mode !== row.info.defaultValue && !picked.has(mode));
+  }
+
+  protected help(row: Row, value: string): string {
+    return row.info.modes?.find((mode) => mode.name === value)?.help ?? '';
+  }
+
+  protected failsInBrowser(row: Row): boolean {
+    return (
+      this.solver.engine() === 'browser' &&
+      row.value !== undefined &&
+      BROWSER_FAILS[row.name] === row.value
+    );
+  }
+
+  protected clear(name: string): void {
+    this.setError(name, null);
+    this.options.set(name, null);
+  }
+
+  private setError(name: string, error: string | null): void {
+    this.errors.update((errors) => {
+      const rest = { ...errors };
+      delete rest[name];
+      return error ? { ...rest, [name]: error } : rest;
+    });
   }
 
   protected setTimeLimit(input: HTMLInputElement): void {
@@ -136,7 +206,7 @@ export class OptionsPanel {
   }
 
   protected modeHelp(row: Row): string {
-    return row.info.modes?.find((mode) => mode.name === this.effective(row))?.help ?? '';
+    return this.help(row, this.effective(row));
   }
 
   protected modes(row: Row): string[] {
