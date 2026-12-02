@@ -71,6 +71,12 @@ describe('verdict', () => {
       'invalid',
     );
     expect(verdict(checker('logos'), 'incorrect', 1, false)).toBe('invalid');
+    expect(verdict(checker('kairos'), 'correct', 0, false)).toBe('valid');
+  });
+
+  it('reads a proof with holes, whatever the exit code: Logos and Kairos exit with 2', () => {
+    expect(verdict(checker('logos'), 'incomplete', 2, false)).toBe('incomplete');
+    expect(verdict(checker('kairos'), 'incomplete', 2, false)).toBe('incomplete');
   });
 
   it('tells apart a proof the checker does not know', () => {
@@ -86,6 +92,13 @@ describe('verdict', () => {
 
   it('needs exit code 0 for a valid proof', () => {
     expect(verdict(checker('ethos'), 'correct', 134, false)).toBe('invalid');
+  });
+
+  it('tells a checker out of the stack of the browser from a rejected proof', () => {
+    const output =
+      'Maximum call stack size exceeded\nThe proof is too deep to check in your browser: check it on the server.';
+    expect(verdict(checker('kairos'), output, 134, false)).toBe('error');
+    expect(verdict(checker('logos'), 'too much recursion', 134, false)).toBe('error');
   });
 
   it('reports a time out first', () => {

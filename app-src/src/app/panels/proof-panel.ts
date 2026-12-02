@@ -78,6 +78,7 @@ export const VERDICTS: Record<
 const CHECKER_LINKS: Record<string, string> = {
   ethos: 'https://github.com/cvc5/ethos',
   logos: 'https://github.com/cvc5/logos',
+  kairos: 'https://github.com/ajreynol/kairos',
   carcara: 'https://github.com/ufmg-smite/carcara',
 };
 

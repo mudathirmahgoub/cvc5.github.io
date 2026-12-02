@@ -1,4 +1,26 @@
-import { Examples, buildIndex } from './examples';
+import { Examples, TUTORIAL, buildIndex } from './examples';
+
+describe('TUTORIAL', () => {
+  it('lists the examples of the tutorial in its order, each with the section that explains it', () => {
+    expect(TUTORIAL[0]).toEqual({
+      name: 'Example1',
+      language: 'smtlib',
+      path: 'tutorial/Example1.smt2',
+      title: 'Ages of Alice and Bob',
+      section: 'Overview',
+      url: 'https://cvc5.github.io/tutorials/beginners/overview.html#example-1',
+    });
+    expect(TUTORIAL.map((e) => e.name).at(-1)).toBe('sets');
+    expect(new Set(TUTORIAL.map((e) => e.path)).size).toBe(TUTORIAL.length);
+  });
+
+  it('finds a tutorial example by its path, apart from the example of cvc5 of the same name', () => {
+    const examples = new Examples();
+    expect(examples.find('tutorial/sets.smt2')?.title).toBe('Distributivity of sets');
+    expect(examples.find('smtlib/sets.smt2')?.title).toBeUndefined();
+    expect(examples.find('tutorial/nothing.smt2')).toBeUndefined();
+  });
+});
 
 describe('buildIndex', () => {
   it('lists the SMT-LIB and SyGuS problems, and nothing else', () => {
@@ -63,5 +85,13 @@ describe('Examples', () => {
     expect(new Examples().find('smtlib/sets.smt2')?.name).toBe('sets');
     expect(new Examples().find('cpp/sets.cpp')).toBeUndefined();
     expect(new Examples().find('smtlib/../secret.smt2')).toBeUndefined();
+  });
+
+  it('reads an example of the tutorial from cvc5/tutorials', async () => {
+    fetch.mockImplementation(() => Promise.resolve(new Response('(set-logic QF_FS)')));
+    expect(await new Examples().file('tutorial/sets.smt2')).toBe('(set-logic QF_FS)');
+    expect(String(fetch.mock.calls[0][0])).toBe(
+      'https://raw.githubusercontent.com/cvc5/tutorials/main/beginners/examples/sets.smt2',
+    );
   });
 });

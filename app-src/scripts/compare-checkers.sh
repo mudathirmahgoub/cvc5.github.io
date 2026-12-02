@@ -14,7 +14,7 @@
 #   33 SAME, 0 DIFF
 #
 # TOOLS is a folder of the cvc5 web service (scripts/install-tools.sh there): bin/{cvc5,ethos,
-# logos,carcara}, cpc/ and carcara/rewrites.eo. The examples are those the app shows, from
+# logos,kairos,carcara}, cpc/ and carcara/rewrites.eo. The examples are those the app shows, from
 # examples/api/smtlib of cvc5 (branch main), downloaded into .cache/examples. Needs node.
 
 set -uo pipefail
@@ -69,9 +69,11 @@ for problem in "$EXAMPLES"/*.smt2; do
       compare "$name ethos" \
         "$(limit 60 "$TOOLS/bin/ethos" --require-proof-of-false "$dir/native.eo" 2>&1 | last)" \
         "$(wasm ethos /proof.eo="$dir/wasm.eo" -- --require-proof-of-false /proof.eo)"
-      compare "$name logos" \
-        "$(limit 60 "$TOOLS/bin/logos" "$dir/proof.cpc" 2>&1 | last)" \
-        "$(wasm logos /proof.cpc="$dir/proof.cpc" -- /proof.cpc)"
+      for checker in logos kairos; do
+        compare "$name $checker" \
+          "$(limit 60 "$TOOLS/bin/$checker" "$dir/proof.cpc" 2>&1 | last)" \
+          "$(wasm $checker /proof.cpc="$dir/proof.cpc" -- /proof.cpc)"
+      done
     else
       flags=(check --allow-int-real-subtyping --expand-let-bindings --ignore-unknown-rules --rare-file)
       compare "$name carcara" \

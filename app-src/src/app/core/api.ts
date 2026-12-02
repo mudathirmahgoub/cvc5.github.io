@@ -7,6 +7,7 @@ export interface Versions {
   cvc5?: string;
   ethos?: string;
   logos?: string;
+  kairos?: string;
   carcara?: string;
   service?: string;
 }

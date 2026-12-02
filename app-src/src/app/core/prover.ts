@@ -33,7 +33,7 @@ export const FORMATS: { id: ProofFormat; label: string; description: string }[] 
   {
     id: 'cpc',
     label: 'CPC',
-    description: 'The proof calculus of cvc5, checked by Ethos and Logos.',
+    description: 'The proof calculus of cvc5, checked by Ethos, Logos and Kairos.',
   },
   {
     id: 'alethe',

@@ -5,15 +5,17 @@
 #   ethos.js   ethos.wasm     checks CPC proofs; the signature of cvc5 is inside, in /cpc
 #   carcara.js carcara.wasm   checks Alethe proofs; cvc5's rewrite rules are inside, in /rewrites.eo
 #   logos.js   logos.wasm     checks CPC proofs; verified in Lean
+#   kairos.js  kairos.wasm    checks CPC proofs, faster; proven in Lean to accept only what Logos accepts
 #   versions.json             what was built
 #
 # The build copies them to ../app/cvc5/checkers/, where the app runs them in your browser.
 #
-#   scripts/build-checkers.sh                 # all three
+#   scripts/build-checkers.sh                 # all four
 #   scripts/build-checkers.sh ethos carcara   # some
 #
 # Same commits as the web service: those that cvc5 1.4.2 pins in
-# contrib/get-{ethos,carcara,logos}-checker.
+# contrib/get-{ethos,carcara,logos}-checker. cvc5 pins no Kairos: it is at a commit of its own,
+# which pins a later Logos.
 #
 # Needs: git, curl, make, m4, cargo (Rust, with rustup), and elan (Lean). Emscripten is
 # installed into .cache/emsdk. It is version 6.0.3, the last one whose installer runs on
@@ -31,6 +33,8 @@ CVC5_VERSION=1.4.2
 ETHOS_COMMIT=08e4aa40c4f8a6e00833f10e8d8985777e424027
 CARCARA_COMMIT=394edbb15ba95c47893f1d821fddde7e016af178
 LOGOS_COMMIT=a4ab2f8deada090d96178ee9da22a47b5c834e33
+# Not pinned by cvc5: its Logos (lakefile.toml) is b255319, 36 commits after the one above.
+KAIROS_COMMIT=5a8e4cd0da44d36dab1a3eaacd0440f368e7b3a6
 GMP_VERSION=6.3.0
 EMSDK_VERSION=${EMSDK_VERSION:-6.0.3}
 
@@ -156,22 +160,44 @@ carcara() {
     "$dir/target/wasm32-unknown-emscripten/release/carcara.wasm" "$OUT/"
 }
 
-# --- Logos ------------------------------------------------------------------------
-# Lean compiles Logos to C. Lean has no WebAssembly release, so this builds what that C
+# --- Logos and Kairos ---------------------------------------------------------------
+# Lean compiles them to C. Lean has no WebAssembly release, so this builds what that C
 # needs: the runtime of Lean (C++, from the Lean repository at the same version), libuv
-# (as Lean does for WebAssembly), and the C of the library modules Logos imports, which
-# the Lean of the toolchain writes from the sources it ships.
+# (as Lean does for WebAssembly), and the C of the library modules they import, which
+# the Lean of the toolchain writes from the sources it ships. Each has its own version
+# of Lean (lean-toolchain).
 
 logos() {
   step "Logos ${LOGOS_COMMIT:0:7}"
+  fetch logos cvc5/logos "$LOGOS_COMMIT"
+  lean_checker logos "bash scripts/build.sh logos"
+}
+
+# Lake fetches the Logos that Kairos pins (package Cpc), with git; its C is in
+# .lake/packages/Cpc.
+kairos() {
+  step "Kairos ${KAIROS_COMMIT:0:7}"
+  fetch kairos ajreynol/kairos "$KAIROS_COMMIT"
+  # derive_open (Kairos.Translate.Open) writes the definitions of Kairos.Translate.Copies while
+  # Lean compiles it; it needs all of Lean, and the checker none of it. kairos-shims.c has the
+  # two functions of Lean.Shell that KairosMain calls.
+  LEAN_SHIMS="$APP/scripts/kairos-shims.c" lean_checker kairos "lake build kairos" Kairos.Translate.Open
+}
+
+# lean_checker <name> <command that builds it> [module ...]: from .cache/src/<name> to <name>.js,
+# <name>.wasm. The modules are those that only run while Lean compiles the checker (commands,
+# tactics): the checker does not initialize them, and so needs neither Lean's elaborator nor its
+# C++ kernel.
+lean_checker() {
+  local name=$1 build=$2 dir="$SRC/$1" work="$CACHE/$1-wasm"
+  META_MODULES="${*:3}"
   command -v lake >/dev/null || die "'lake' is required: install elan, https://github.com/leanprover/elan"
   gmp
-  fetch logos cvc5/logos "$LOGOS_COMMIT"
-  local dir="$SRC/logos" work="$CACHE/logos-wasm"
-  echo "Logos in C (Lean compiles it; takes a few minutes the first time)"
-  (cd "$dir" && bash scripts/build.sh logos >/dev/null)
+  echo "$name in C (Lean compiles it; takes a few minutes the first time)"
+  (cd "$dir" && bash -c "$build" >/dev/null)
   LEAN=$(cd "$dir" && lean --print-prefix)
   LEAN_VERSION=$(sed 's/.*:v//' "$dir/lean-toolchain")
+  LEAN_SRC="$SRC/lean4-$LEAN_VERSION"
   mkdir -p "$work/c" "$work/obj" "$work/rt" "$work/inc/lean"
   lean_source
   libuv
@@ -179,15 +205,15 @@ logos() {
   lean_library "$dir" "$work"
 
   echo "linking"
-  (cd "$work" && ls obj/*.o > objects.txt && em++ "${LINK[@]}" -fwasm-exceptions $(cat objects.txt) rt/*.o \
-    "$SRC/libuv/build-wasm/libuv.a" "$DEPS/lib/libgmp.a" -o logos.js 2> link.log) \
-    || { cat "$work/link.log"; die "linking Logos failed"; }
-  cp "$work/logos.js" "$work/logos.wasm" "$OUT/"
+  (cd "$work" && sed 's|^|obj/|; s|$|.o|' modules-all.txt > objects.txt && em++ "${LINK[@]}" -fwasm-exceptions $(cat objects.txt) rt/*.o \
+    "$LIBUV/build-wasm/libuv.a" "$DEPS/lib/libgmp.a" -o "$name.js" 2> link.log) \
+    || { cat "$work/link.log"; die "linking $name failed"; }
+  cp "$work/$name.js" "$work/$name.wasm" "$OUT/"
 }
 
 # The runtime of Lean, at the version of the toolchain: only src/runtime and src/include.
 lean_source() {
-  local lean="$SRC/lean4"
+  local lean="$LEAN_SRC"
   if [ "$(cat "$lean/.version" 2>/dev/null)" != "$LEAN_VERSION" ]; then
     rm -rf "$lean"
     git clone --quiet --depth 1 --branch "v$LEAN_VERSION" --filter=blob:none --sparse \
@@ -195,7 +221,8 @@ lean_source() {
     (cd "$lean" && git sparse-checkout set --no-cone /src/runtime/ /src/include/ /src/util/ /src/CMakeLists.txt)
     echo "$LEAN_VERSION" > "$lean/.version"
   fi
-  # Two stubs of Lean 4.34 for WebAssembly do not match their declarations.
+  # Two stubs of Lean 4.34 for WebAssembly do not match their declarations (nothing to do
+  # in versions that fixed them).
   sed -i.bak 's/^extern "C" LEAN_EXPORT lean_obj_res lean_uv_event_loop_alive() {$/extern "C" LEAN_EXPORT uint8_t lean_uv_event_loop_alive() {/;
     s/    return io_result_mk_error("lean_uv_event_loop_alive is not supported");/    return 0;/' \
     "$lean/src/runtime/uv/event_loop.cpp"
@@ -206,13 +233,14 @@ lean_source() {
 # libuv, which the runtime of Lean includes, with the patch of Lean for WebAssembly.
 libuv() {
   local version
-  version=$(grep -A4 'GIT_REPOSITORY https://github.com/libuv/libuv' "$SRC/lean4/src/CMakeLists.txt" \
+  version=$(grep -A4 'GIT_REPOSITORY https://github.com/libuv/libuv' "$LEAN_SRC/src/CMakeLists.txt" \
     | sed -n 's/.*GIT_TAG *\(v[0-9.]*\).*/\1/p')
   [ -n "$version" ] || die "no libuv version in the CMakeLists.txt of Lean"
-  [ -f "$SRC/libuv/build-wasm/libuv.a" ] && [ "$(cat "$SRC/libuv/.commit" 2>/dev/null)" = "$version" ] && return
+  LIBUV="$SRC/libuv-$version"
+  [ -f "$LIBUV/build-wasm/libuv.a" ] && [ "$(cat "$LIBUV/.commit" 2>/dev/null)" = "$version" ] && return
   echo "libuv $version"
-  fetch libuv libuv/libuv "$version"
-  python3 - "$SRC/libuv/CMakeLists.txt" <<'EOF'
+  fetch "libuv-$version" libuv/libuv "$version"
+  python3 - "$LIBUV/CMakeLists.txt" <<'EOF'
 import sys
 path = sys.argv[1]
 text = open(path).read()
@@ -222,36 +250,76 @@ if "no-proctitle.c)" not in text:
                         '       src/unix/no-proctitle.c)\nendif()\n\n' + anchor, 1)
     open(path, "w").write(text)
 EOF
-  emcmake cmake -S "$SRC/libuv" -B "$SRC/libuv/build-wasm" -DCMAKE_BUILD_TYPE=Release -DLIBUV_BUILD_TESTS=OFF \
+  emcmake cmake -S "$LIBUV" -B "$LIBUV/build-wasm" -DCMAKE_BUILD_TYPE=Release -DLIBUV_BUILD_TESTS=OFF \
     -DLIBUV_BUILD_SHARED=OFF -DCMAKE_C_FLAGS="-O3 -fwasm-exceptions" >/dev/null 2>&1
-  cmake --build "$SRC/libuv/build-wasm" -j"$(cores)" >/dev/null
+  cmake --build "$LIBUV/build-wasm" -j"$(cores)" >/dev/null
 }
 
 lean_runtime() {
-  local work=$1 src="$SRC/lean4/src"
+  local work=$1 src="$LEAN_SRC/src"
   echo "runtime of Lean $LEAN_VERSION"
   cp "$LEAN/include/lean/version.h" "$work/inc/lean/"
   printf '#pragma once\n#include <lean/version.h>\n#define LEAN_IS_STAGE0 0\n' > "$work/inc/lean/config.h"
   printf '#pragma once\n#define LEAN_GITHASH ""\n' > "$work/inc/githash.h"
   # One thread, no mimalloc, big numbers with GMP.
   export RT_FLAGS="$NO_PATHS -std=c++20 -O3 -DNDEBUG -DLEAN_EMSCRIPTEN -DLEAN_USE_GMP -fwasm-exceptions -I$work/inc
-    -I$src/include -I$src -I$DEPS/include -I$SRC/libuv/include" RT_SRC="$src/runtime" RT_OUT="$work/rt"
-  sed -n '/set(/,/^)/p' "$src/runtime/CMakeLists.txt" | grep '\.cpp' | tr -d ' ' \
+    -I$src/include -I$src -I$DEPS/include -I$LIBUV/include" RT_SRC="$src/runtime" RT_OUT="$work/rt"
+  # The files of RUNTIME_OBJS, one per line. openssl.cpp and cadical.cpp (Lean 4.36) compile to
+  # stubs, with LEAN_EMSCRIPTEN and without LEAN_CADICAL.
+  grep -E '^[[:space:]]*[A-Za-z0-9_/]+\.cpp[[:space:]]*$' "$src/runtime/CMakeLists.txt" | tr -d ' ' \
     | xargs -P "$(cores)" -n 1 bash -c 'o="$RT_OUT/$(echo "$0" | tr / _).o";
       [ "$o" -nt "$RT_SRC/$0" ] || em++ $RT_FLAGS -c "$RT_SRC/$0" -o "$o" || exit 255'
 }
 
-# The C of the library modules Logos needs, written by the Lean of the toolchain, then compiled.
+# Replaces the C of a module by its initializer, which does nothing: Kairos.Translate.Open.c
+# becomes initialize_Kairos_Kairos_Translate_Open, with no import of Lean.
+meta_stub() {
+  local c=$1 init
+  init=$(sed -n 's/^LEAN_EXPORT lean_object\* \(initialize_[A-Za-z0-9_]*\)(uint8_t builtin).*/\1/p' "$c")
+  [ -n "$init" ] || die "no initializer in $c"
+  cat > "$c" <<EOF
+// Only runs while Lean compiles the checker (scripts/build-checkers.sh, lean_checker)
+// Imports: Init
+#include <lean/lean.h>
+LEAN_EXPORT lean_object* $init(uint8_t builtin) { return lean_io_result_mk_ok(lean_box(0)); }
+EOF
+}
+
+# The C of the checker and of its packages (Kairos: Cpc, i.e. Logos), then of the library
+# modules they need, written by the Lean of the toolchain; then all compiled. Writes
+# modules-all.txt: every module to link.
 lean_library() {
-  local dir=$1 work=$2 ir="$1/.lake/build/ir"
-  local file
-  for file in $(cd "$ir" && find . -name '*.c'); do
-    file=${file#./}
-    cp "$ir/$file" "$work/c/$(echo "${file%.c}" | tr / .).c"
+  local dir=$1 work=$2 ir file module
+  : > "$work/checker.txt"
+  for ir in "$dir/.lake/build/ir" "$dir"/.lake/packages/*/.lake/build/ir; do
+    [ -d "$ir" ] || continue
+    for file in $(cd "$ir" && find . -name '*.c'); do
+      file=${file#./}
+      module=$(echo "${file%.c}" | tr / .)
+      cp "$ir/$file" "$work/c/$module.c"
+      echo "$module" >> "$work/checker.txt"
+    done
   done
-  # Roots: what the modules of Logos import from Lean's library; then everything they import.
-  sed -n 's|^// Imports: ||p' "$work"/c/*.c | tr ' ' '\n' | grep -E '^(Init|Std|Lean)(\.|$)' | sort -u \
-    > "$work/roots.txt"
+  for module in $META_MODULES; do
+    meta_stub "$work/c/$module.c"
+  done
+  # C of our own, as a module (LEAN_SHIMS, for Kairos)
+  if [ -n "${LEAN_SHIMS:-}" ]; then
+    cp "$LEAN_SHIMS" "$work/c/Shims.c"
+    echo Shims >> "$work/checker.txt"
+  fi
+  # Without Lean's elaborator, the runtime of Lean is enough, as for any program that does not
+  # import Lean. lean_initialize is called by main and by the modules that used Lean's API;
+  # lean_initialize_runtime_module does its work once.
+  if ! sed -n 's|^// Imports: ||p' $(sed 's|.*|'"$work"'/c/&.c|' "$work/checker.txt") | tr ' ' '\n' \
+    | grep -qE '^Lean(\.|$)'; then
+    sed -i.bak 's/^void lean_initialize();$/void lean_initialize_runtime_module();/;
+      s/^lean_initialize();$/lean_initialize_runtime_module();/' \
+      $(sed 's|.*|'"$work"'/c/&.c|' "$work/checker.txt")
+  fi
+  # Roots: what the modules of the checker import from Lean's library; then everything they import.
+  sed -n 's|^// Imports: ||p' $(sed 's|.*|'"$work"'/c/&.c|' "$work/checker.txt") | tr ' ' '\n' \
+    | grep -E '^(Init|Std|Lean)(\.|$)' | sort -u > "$work/roots.txt"
   python3 - "$LEAN/src/lean" Init $(cat "$work/roots.txt") > "$work/modules.txt" <<'EOF'
 import os, re, sys
 src, todo = sys.argv[1], sys.argv[2:]
@@ -286,10 +354,11 @@ EOF
     "$LEAN/bin/lean" -R "$LEAN/src/lean" -Dinterpreter.prefer_native=false \
       -c "$c" "$LEAN/src/lean/$(echo "$0" | tr . /).lean" > /dev/null || { rm -f "$c"; exit 255; }' \
     < "$work/modules.txt"
-  echo "compiling $(ls "$work"/c/*.c | wc -l | tr -d ' ') C files"
+  cat "$work/checker.txt" "$work/modules.txt" | sort -u > "$work/modules-all.txt"
+  echo "compiling $(wc -l < "$work/modules-all.txt" | tr -d ' ') C files"
   export CC_FLAGS="$NO_PATHS -O3 -DNDEBUG -DLEAN_EMSCRIPTEN -ffp-contract=off -fwasm-exceptions -w -I$work/inc
-    -I$SRC/lean4/src/include"
-  (cd "$work/c" && ls ./*.c) | sed 's|^\./||; s|\.c$||' | xargs -P "$(cores)" -n 1 bash -c \
+    -I$LEAN_SRC/src/include"
+  xargs -P "$(cores)" -n 1 bash -c < "$work/modules-all.txt" \
     'o="$WORK/obj/$0.o"; [ "$o" -nt "$WORK/c/$0.c" ] || emcc $CC_FLAGS -c "$WORK/c/$0.c" -o "$o" || exit 255'
 }
 
@@ -299,17 +368,18 @@ versions() {
   "cvc5": "$CVC5_VERSION",
   "ethos": "$ETHOS_COMMIT",
   "carcara": "$CARCARA_COMMIT",
-  "logos": "$LOGOS_COMMIT"
+  "logos": "$LOGOS_COMMIT",
+  "kairos": "$KAIROS_COMMIT"
 }
 EOF
 }
 
 mkdir -p "$CACHE" "$SRC" "$OUT"
 emsdk
-for checker in "${@:-ethos carcara logos}"; do
+for checker in "${@:-ethos carcara logos kairos}"; do
   for name in $checker; do
     case "$name" in
-      ethos | carcara | logos) "$name" ;;
+      ethos | carcara | logos | kairos) "$name" ;;
       *) die "unknown checker: $name" ;;
     esac
   done

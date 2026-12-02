@@ -85,6 +85,31 @@ test('opens an example and runs it', async ({ page }) => {
   await expect(output(page).locator('.answer .pill')).toHaveText(['unsat', 'unsat', 'sat']);
 });
 
+test('lists the examples of the tutorial first, then those of cvc5', async ({ page }) => {
+  await open(page);
+  const panel = page.locator('app-examples-panel');
+  await expect(panel.locator('h3')).toHaveText([
+    'Beginner’s tutorial',
+    'cvc5 · SMT-LIB',
+    'cvc5 · SyGuS',
+  ]);
+  const first = panel.locator('li').first();
+  await expect(first.getByRole('button')).toHaveText(/Ages of Alice and Bob\s*Overview/);
+  await expect(first.getByRole('link', { name: /in the tutorial/ })).toHaveAttribute(
+    'href',
+    'https://cvc5.github.io/tutorials/beginners/overview.html#example-1',
+  );
+  await first.getByRole('button').click();
+  await expect(page.locator('.editor-tab .file-name')).toHaveText('Example1.smt2');
+  await expect(page).toHaveURL(/#example=tutorial\/Example1\.smt2$/);
+  await run(page);
+  await expect(output(page).locator('.answer .pill')).toHaveText(['sat']);
+
+  await open(page, '#example=tutorial/socrates.smt2');
+  await expect(editor(page)).toContainText('(declare-const Socrates S)');
+  await expect(panel.locator('.item.current')).toContainText('Socrates is mortal');
+});
+
 test('makes proofs on the server and has every checker check them', async ({ page }) => {
   await open(page, '#example=smtlib/combination.smt2', 'server');
   await page.locator('#tab-proof').click();
@@ -96,13 +121,12 @@ test('makes proofs on the server and has every checker check them', async ({ pag
   };
 
   await prove();
-  await expect(proof(page).locator('.verdict')).toHaveCount(2);
-  await expect(proof(page).locator('.verdict', { hasText: 'Ethos' }).locator('.status')).toHaveText(
-    'Valid',
-  );
-  await expect(proof(page).locator('.verdict', { hasText: 'Logos' }).locator('.status')).toHaveText(
-    'Valid',
-  );
+  await expect(proof(page).locator('.verdict')).toHaveCount(3);
+  for (const checker of ['Ethos', 'Logos', 'Kairos']) {
+    await expect(
+      proof(page).locator('.verdict', { hasText: checker }).locator('.status'),
+    ).toHaveText('Valid');
+  }
   await expect(proof(page).locator('.viewer')).toContainText('(declare-sort U 0)');
 
   await proof(page).getByRole('radio', { name: 'Alethe' }).click();
@@ -142,7 +166,8 @@ test('runs cvc5 in the browser, by default, without asking the web service', asy
   await expect(output(page).locator('.card pre')).toContainText('(define-fun max');
   await expect(output(page).locator('.meta')).toContainText('Browser');
   await page.locator('#tab-proof').click();
-  await expect(proof(page).locator('.checker')).toHaveCount(2);
+  // Ethos, Logos and Kairos, for CPC
+  await expect(proof(page).locator('.checker')).toHaveCount(3);
   await page.locator('#tab-options').click();
   await expect(page.getByRole('searchbox', { name: 'Search the options' })).toBeVisible();
   expect(service).toEqual([]);
@@ -181,7 +206,7 @@ test('makes proofs in the browser and checks them there, without the web service
   await proof(page).getByRole('button', { name: 'Prove in your browser' }).click();
   await done();
   await expect(proof(page).locator('.summary')).toContainText('in your browser');
-  for (const checker of ['Ethos', 'Logos']) {
+  for (const checker of ['Ethos', 'Logos', 'Kairos']) {
     await expect(
       proof(page).locator('.verdict', { hasText: checker }).locator('.status'),
     ).toHaveText('Valid');

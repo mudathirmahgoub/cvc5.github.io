@@ -10,6 +10,8 @@ import {
 import { Cvc5Api, Versions } from '../core/api';
 import { BrowserCvc5 } from '../core/wasm';
 
+type Checker = 'ethos' | 'logos' | 'kairos' | 'carcara';
+
 /**
  * Versions of cvc5 and of the checkers, and the keys of the app.
  *
@@ -187,12 +189,13 @@ export class AboutDialog {
   protected readonly failed = signal(false);
   protected readonly mod = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
   protected readonly checkers: {
-    name: 'ethos' | 'logos' | 'carcara';
+    name: Checker;
     label: string;
     url: string;
   }[] = [
     { name: 'ethos', label: 'Ethos', url: 'https://github.com/cvc5/ethos' },
     { name: 'logos', label: 'Logos', url: 'https://github.com/cvc5/logos' },
+    { name: 'kairos', label: 'Kairos', url: 'https://github.com/ajreynol/kairos' },
     { name: 'carcara', label: 'Carcara', url: 'https://github.com/ufmg-smite/carcara' },
   ];
 
@@ -223,7 +226,7 @@ export class AboutDialog {
   }
 
   /** The version of a checker in WebAssembly. */
-  protected inBrowser(name: 'ethos' | 'logos' | 'carcara'): string {
+  protected inBrowser(name: Checker): string {
     const local = this.local();
     return !local ? '…' : local[name] ? this.short(local[name]) : '—';
   }

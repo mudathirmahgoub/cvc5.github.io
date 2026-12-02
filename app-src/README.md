@@ -13,19 +13,22 @@ problem, run cvc5 on it, and check its proofs.
 
 - **Run** (`Ctrl/⌘ + Enter`): in your browser (cvc5 in WebAssembly, no server), or on the
   [cvc5 web service](https://github.com/cvc5/webservice). The browser is the default.
-- **Prove** (`Ctrl/⌘ + Shift + Enter`): a proof in CPC, Alethe or DOT, checked by Ethos, Logos and
+- **Prove** (`Ctrl/⌘ + Shift + Enter`): a proof in CPC, Alethe or DOT, checked by Ethos, Logos, Kairos and
   Carcara, in your browser (the checkers in WebAssembly too) or on the web service.
-- **Examples**: the SMT-LIB and SyGuS problems of
-  [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib), read from GitHub.
+- **Examples**: first those of the
+  [beginner's tutorial](https://cvc5.github.io/tutorials/beginners/), in its order, each with a link
+  to its section (`TUTORIAL` in `src/app/core/examples.ts`); then the SMT-LIB and SyGuS problems of
+  [cvc5](https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib). Both are read from GitHub.
 - **Links**: `#code=…` holds the problem itself, so it never expires. `#example=smtlib/sets.smt2`
-  opens an example. Links of the previous app (`#examples/smt-lib/sets`, `#temp_…`) still work.
+  opens an example, `#example=tutorial/sets.smt2` one of the tutorial. Links of the previous app
+  (`#examples/smt-lib/sets`, `#temp_…`) still work.
 
 ## Develop
 
 ```sh
 npm install
 npm run wasm     # once: cvc5 in WebAssembly, into wasm/
-npm run checkers # once: Ethos, Logos and Carcara in WebAssembly, into wasm/checkers/
+npm run checkers # once: Ethos, Logos, Kairos and Carcara in WebAssembly, into wasm/checkers/
 npm start        # http://localhost:4200/
 ```
 
@@ -86,15 +89,16 @@ cp ../../webservice/src/main/resources/cvcArguments.json public/cvc5/options.jso
 
 ## The checkers in WebAssembly
 
-`npm run checkers` builds them from source, at the commits that cvc5 1.4.2 pins
-(`scripts/build-checkers.sh`). It needs Rust (rustup) and Lean (elan); it installs Emscripten into
-`.cache/`. The first build takes about 10 minutes.
+`npm run checkers` builds them from source, at the commits that cvc5 1.4.2 pins, and Kairos at
+one of its own (`scripts/build-checkers.sh`). It needs Rust (rustup) and Lean (elan); it installs
+Emscripten into `.cache/`. The first build takes about 30 minutes, Kairos alone 20.
 
 | Checker | Language | How                                                                       |
 | ------- | -------- | ------------------------------------------------------------------------- |
 | Ethos   | C++      | Emscripten, with GMP; the CPC signature of cvc5 is inside, in `/cpc`      |
 | Carcara | Rust     | `wasm32-unknown-emscripten`; `rug` uses the same GMP; with `/rewrites.eo` |
 | Logos   | Lean     | Lean writes C for Logos and its library; Emscripten compiles it all       |
+| Kairos  | Lean     | the same, with its own Logos, but not `derive_open` (compile time only)   |
 
 Each runs in a Web Worker (`public/cvc5/checker.js`); `src/app/core/proofs.ts` reads its verdict as
 the web service does:
@@ -103,7 +107,11 @@ the web service does:
 ethos --require-proof-of-false /proof.eo   # correct  -> Valid
 logos /proof.cpc                           # incorrect -> Rejected
 carcara check ... /proof.alethe /problem.smt2   # holey -> Valid, with holes
+kairos /proof.cpc                          # incomplete, exit code 2 -> Valid, with holes
 ```
+
+The stack of a browser is about 1 MB, and a page cannot make it bigger: a checker that needs more
+(Kairos, Logos, on large proofs) gets Error, and the app says to check the proof on the server.
 
 To check that they agree with the native checkers, on the proofs of cvc5's examples
 (`TOOLS` is the `tools` folder of the cvc5 web service, for the native checkers):

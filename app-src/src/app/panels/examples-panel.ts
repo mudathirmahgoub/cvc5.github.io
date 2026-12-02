@@ -9,7 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { Example, Examples } from '../core/examples';
+import { Example, Examples, TUTORIAL } from '../core/examples';
 import { Workspace } from '../core/workspace';
 
 /** `bitvectors_and_arrays` reads `Bitvectors and arrays`. */
@@ -38,14 +38,6 @@ export function title(name: string): string {
     </div>
 
     <div class="list">
-      @if (examples.list() === null && !examples.failed()) {
-        <div class="empty"><span class="spinner"></span></div>
-      } @else if (examples.failed()) {
-        <div class="notice notice-warning">
-          <span>The examples could not be loaded.</span>
-          <button type="button" class="link" (click)="examples.load()">Retry</button>
-        </div>
-      }
       @for (group of groups(); track group.label) {
         <h3>{{ group.label }}</h3>
         <ul>
@@ -59,20 +51,46 @@ export function title(name: string): string {
                 [title]="example.path"
                 (click)="open(example)"
               >
-                <span class="name">{{ title(example.name) }}</span>
+                <span class="name">{{ example.title ?? title(example.name) }}</span>
+                @if (example.section) {
+                  <span class="section">{{ example.section }}</span>
+                }
               </button>
+              @if (example.url) {
+                <a
+                  class="icon-btn read"
+                  [href]="example.url"
+                  target="_blank"
+                  rel="noopener"
+                  [title]="'Read about it in the tutorial: ' + example.section"
+                  [attr.aria-label]="'Read about ' + example.title + ' in the tutorial'"
+                >
+                  <i class="codicon codicon-book" aria-hidden="true"></i>
+                </a>
+              }
             </li>
           }
         </ul>
       } @empty {
-        @if (examples.list()?.length) {
-          <p class="none">No example matches “{{ query() }}”.</p>
-        }
+        <p class="none">No example matches “{{ query() }}”.</p>
+      }
+      <!-- Those of cvc5 come from GitHub, below those of the tutorial. -->
+      @if (examples.list() === null && !examples.failed()) {
+        <div class="empty"><span class="spinner"></span></div>
+      } @else if (examples.failed()) {
+        <div class="notice notice-warning">
+          <span>The examples of cvc5 could not be loaded.</span>
+          <button type="button" class="link" (click)="examples.load()">Retry</button>
+        </div>
       }
     </div>
 
     <p class="source">
-      From
+      From the
+      <a href="https://cvc5.github.io/tutorials/beginners/" target="_blank" rel="noopener"
+        >beginner’s tutorial</a
+      >
+      and
       <a
         href="https://github.com/cvc5/cvc5/tree/main/examples/api/smtlib"
         target="_blank"
@@ -153,6 +171,32 @@ export function title(name: string): string {
     .name {
       font-weight: 550;
     }
+    li {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    li .item {
+      flex: 1;
+      min-width: 0;
+    }
+    .section {
+      color: var(--text-faint);
+      font-size: 12px;
+    }
+    .item.current .section {
+      color: var(--text-muted);
+    }
+    .read {
+      flex: none;
+      width: 26px;
+      height: 26px;
+      color: var(--text-faint);
+      text-decoration: none;
+    }
+    .read:hover {
+      color: var(--accent);
+    }
     .none {
       padding: 0 8px;
       color: var(--text-muted);
@@ -177,15 +221,22 @@ export class ExamplesPanel {
   protected readonly query = signal('');
   protected readonly title = title;
 
+  /** The tutorial first, in its order; then the examples of cvc5. */
   protected readonly groups = computed(() => {
     const query = this.query().trim().toLowerCase();
-    const matches = (this.examples.list() ?? []).filter(
-      (example) =>
-        !query || title(example.name).toLowerCase().includes(query) || example.path.includes(query),
-    );
+    const matches = (examples: Example[]) =>
+      examples.filter(
+        (example) =>
+          !query ||
+          [example.title ?? title(example.name), example.section ?? '', example.path].some((text) =>
+            text.toLowerCase().includes(query),
+          ),
+      );
+    const cvc5 = matches(this.examples.list() ?? []);
     return [
-      { label: 'SMT-LIB', examples: matches.filter((e) => e.language === 'smtlib') },
-      { label: 'SyGuS', examples: matches.filter((e) => e.language === 'sygus') },
+      { label: 'Beginner’s tutorial', examples: matches(TUTORIAL) },
+      { label: 'cvc5 · SMT-LIB', examples: cvc5.filter((e) => e.language === 'smtlib') },
+      { label: 'cvc5 · SyGuS', examples: cvc5.filter((e) => e.language === 'sygus') },
     ].filter((group) => group.examples.length > 0);
   });
 

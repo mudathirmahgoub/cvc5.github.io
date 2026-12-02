@@ -25,7 +25,7 @@ export interface BrowserChecker extends CheckerInfo {
   args: string[];
   /** Last line printed for a correct proof. */
   valid: string;
-  /** Last line printed for a correct proof with holes. */
+  /** Last line printed for a correct proof with holes, whatever the exit code. */
   incomplete?: string;
   /** Found in the output when the checker does not know a part of the proof. */
   unsupported?: RegExp;
@@ -50,6 +50,18 @@ export const BROWSER_CHECKERS: BrowserChecker[] = [
     file: '/proof.cpc',
     args: ['/proof.cpc'],
     valid: 'correct',
+    incomplete: 'incomplete',
+    unsupported: /failed to parse/,
+  },
+  {
+    name: 'kairos',
+    format: 'cpc',
+    description:
+      'Checks CPC proofs as Logos does, faster; proven in Lean to accept only what Logos accepts.',
+    file: '/proof.cpc',
+    args: ['/proof.cpc'],
+    valid: 'correct',
+    incomplete: 'incomplete',
     unsupported: /failed to parse/,
   },
   {
@@ -166,8 +178,10 @@ export function cleanOutput(text: string): string {
  *
  *   verdict(ethos, 'correct', 0, false)                                 // 'valid'
  *   verdict(carcara, 'holey', 0, false)                                 // 'incomplete'
+ *   verdict(kairos, 'incomplete', 2, false)                             // 'incomplete'
  *   verdict(logos, 'Error: failed to parse command ...', 1, false)      // 'unsupported'
  *   verdict(ethos, 'Error: A step of rule cong failed to check.', 134, false)   // 'invalid'
+ *   verdict(kairos, 'Maximum call stack size exceeded', 134, false)     // 'error'
  */
 export function verdict(
   checker: BrowserChecker,
@@ -180,10 +194,15 @@ export function verdict(
   if (timedOut) {
     return 'timeout';
   }
+  // Out of the stack of the browser (public/cvc5/checker.js): no verdict on the proof.
+  if (/Maximum call stack size exceeded|too much recursion/.test(output)) {
+    return 'error';
+  }
   if (exitCode === 0 && last === checker.valid) {
     return 'valid';
   }
-  if (exitCode === 0 && checker.incomplete && last === checker.incomplete) {
+  // Ethos exits with 0 for a proof with holes, Logos and Kairos with 2.
+  if (checker.incomplete && last === checker.incomplete) {
     return 'incomplete';
   }
   if (checker.unsupported?.test(output)) {
