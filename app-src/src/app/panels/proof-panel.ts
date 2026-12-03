@@ -543,7 +543,12 @@ export class ProofPanel {
     if (job.engine === 'browser') {
       parts.push('in your browser');
       if (job.status === 'running' && this.cvc5.state() === 'loading') {
-        parts.push(`downloading cvc5, ${(this.cvc5.progress() * 100).toFixed(0)}%`);
+        const progress = this.cvc5.progress();
+        parts.push(
+          progress === null
+            ? 'downloading cvc5'
+            : `downloading cvc5, ${(progress * 100).toFixed(0)}%`,
+        );
       }
     }
     return parts.join(' · ');

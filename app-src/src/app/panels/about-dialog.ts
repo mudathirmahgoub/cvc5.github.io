@@ -46,7 +46,9 @@ type Checker = 'ethos' | 'logos' | 'kairos' | 'carcara';
         <tr>
           <th scope="row">cvc5</th>
           <td>{{ versions()?.cvc5 ?? (failed() ? 'not reachable' : '…') }}</td>
-          <td>{{ browser.version() ?? local()?.cvc5 ?? '…' }}</td>
+          <td [title]="browser.bundled ? '' : 'From ' + browser.folder">
+            {{ browser.version() ?? (browser.bundled ? local()?.cvc5 : 'not loaded yet') ?? '…' }}
+          </td>
         </tr>
         @for (checker of checkers; track checker.name) {
           <tr>

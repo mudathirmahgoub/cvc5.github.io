@@ -173,6 +173,53 @@ test('runs cvc5 in the browser, by default, without asking the web service', asy
   expect(service).toEqual([]);
 });
 
+test('runs cvc5 from the folder of environment.js, on another site', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const folder = 'https://wasm.example/build/';
+  await context.route('**/environment.js', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.cvc5Environment = { apiUrl: '/cvc5services/', wasmUrl: '${folder}' };`,
+    }),
+  );
+  await context.route(/cvc5services|kind\.cs\.uiowa\.edu/, (route) => route.abort());
+  // That site has the cvc5.js and cvc5.wasm of the app, and no manifest.json.
+  const served: string[] = [];
+  await context.route(folder + '**', async (route) => {
+    const name = new URL(route.request().url()).pathname.split('/').pop() ?? '';
+    served.push(name);
+    const cors = { 'access-control-allow-origin': '*' };
+    if (name !== 'cvc5.js' && name !== 'cvc5.wasm') {
+      return route.fulfill({ status: 404, headers: cors });
+    }
+    const response = await route.fetch({ url: new URL('cvc5/' + name, baseURL).href });
+    return route.fulfill({ response, headers: { ...response.headers(), ...cors } });
+  });
+  const fromApp: string[] = [];
+  context.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.origin === new URL(baseURL!).origin &&
+      /\/cvc5\/(cvc5\.\w+|manifest\.json)$/.test(url.pathname)
+    ) {
+      fromApp.push(request.url());
+    }
+  });
+  await open(page);
+  await run(page);
+  await expect(output(page).locator('.answer .pill')).toHaveText(['sat', 'unsat']);
+  expect([...new Set(served)].sort()).toEqual(['cvc5.js', 'cvc5.wasm', 'manifest.json']);
+  expect(fromApp).toEqual([]);
+  // Without manifest.json, the page asks cvc5 its version.
+  await page.getByRole('button', { name: 'About', exact: true }).click();
+  const cell = page.locator('app-about-dialog .versions tr').nth(1).locator('td').nth(1);
+  await expect(cell).toHaveText('1.4.2');
+  await expect(cell).toHaveAttribute('title', 'From ' + folder);
+});
+
 test('makes proofs in the browser and checks them there, without the web service', async ({
   page,
 }) => {

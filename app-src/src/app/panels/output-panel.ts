@@ -58,8 +58,13 @@ import { Workspace } from '../core/workspace';
       @if (run.status === 'running' && browser.state() === 'loading') {
         <div class="loading">
           <span>Downloading cvc5 for your browser, once…</span>
-          <progress max="1" [value]="browser.progress()"></progress>
-          <span class="muted">{{ (browser.progress() * 100).toFixed(0) }}%</span>
+          @let progress = browser.progress();
+          @if (progress === null) {
+            <progress></progress>
+          } @else {
+            <progress max="1" [value]="progress"></progress>
+            <span class="muted">{{ (progress * 100).toFixed(0) }}%</span>
+          }
         </div>
       }
 

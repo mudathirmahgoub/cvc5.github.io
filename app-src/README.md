@@ -87,6 +87,23 @@ cp ../../webservice/src/main/resources/cvcArguments.json public/cvc5/options.jso
 
 `options.json` is the list of options shown when the web service cannot be reached.
 
+cvc5 in the browser can also come from another site, without a rebuild. Put the folder of `cvc5.js`
+and `cvc5.wasm` in `environment.js`:
+
+```js
+window.cvc5Environment = { apiUrl: '...', wasmUrl: 'https://your-host/wasm/' };
+```
+
+- Both files must come from the same build: `cvc5.js` defines the functions that `cvc5.wasm`
+  imports, and they change with each build.
+- The site must allow the origin of the page (`Access-Control-Allow-Origin`).
+- `manifest.json` in that folder is optional. Without it, the page asks cvc5 its version
+  (`cvc5 --version`) and the download shows no percentage if the server compresses the file.
+- The options and the checkers stay those of cvc5 1.4.2.
+
+To try a build on your computer, open the page with `?wasm=http://localhost:8000/` (only local
+addresses).
+
 ## The checkers in WebAssembly
 
 `npm run checkers` builds them from source, at the commits that cvc5 1.4.2 pins, and Kairos at
