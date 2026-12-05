@@ -185,7 +185,11 @@ test('runs cvc5 from the folder of environment.js, on another site', async ({
       body: `window.cvc5Environment = { apiUrl: '/cvc5services/', wasmUrl: '${folder}' };`,
     }),
   );
-  await context.route(/cvc5services|kind\.cs\.uiowa\.edu/, (route) => route.abort());
+  // The path only: the page's own address may name the service, in ?api=.
+  await context.route(
+    (url) => url.pathname.includes('/cvc5services/') || url.hostname === 'kind.cs.uiowa.edu',
+    (route) => route.abort(),
+  );
   // That site has the cvc5.js and cvc5.wasm of the app, and no manifest.json.
   const served: string[] = [];
   await context.route(folder + '**', async (route) => {
